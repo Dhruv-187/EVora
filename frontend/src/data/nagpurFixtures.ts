@@ -40,17 +40,26 @@ export const INITIAL_VEHICLES: DemoVehicle[] = [
     status: "In Transit",
     location: { lat: 21.1135, lon: 79.0642, label: "Wardha Rd Corridor" },
     route_coords: [
-      [79.0882, 21.1498],
-      [79.0760, 21.1320],
-      [79.0642, 21.1135],
-      [79.0558, 21.0920],
-      [79.0480, 21.0640],
-      [79.0370, 21.0385],
+      [79.0882, 21.1498], // Central Depot
+      [79.0835, 21.1462], // Sitabuldi Interchange
+      [79.0812, 21.1375], // Rahate Colony Sq
+      [79.0772, 21.1268], // Ajni / Wardha Rd
+      [79.0728, 21.1165], // Chatrapati Sq
+      [79.0695, 21.1072], // Jaiprakash Nagar
+      [79.0668, 21.0975], // Sonegaon Turn
+      [79.0748, 21.0842], // CS-12 Manish Nagar
+      [79.0638, 21.0742], // Chinchbhavan Flyover
+      [79.0558, 21.0635], // Khapri Metro
+      [79.0462, 21.0508], // MIHAN Outer Ring
+      [79.0370, 21.0385], // MIHAN Logistics Park
     ],
     alt_route_coords: [
       [79.0882, 21.1498],
-      [79.0642, 21.1135],
+      [79.0812, 21.1375],
+      [79.0728, 21.1165],
+      [79.0668, 21.0975],
       [79.0655, 21.0706], // CS-09 Wardha Road
+      [79.0558, 21.0635],
       [79.0370, 21.0385],
     ],
     primary_station_id: "CS-12",
@@ -82,10 +91,14 @@ export const INITIAL_VEHICLES: DemoVehicle[] = [
     status: "In Transit",
     location: { lat: 21.1585, lon: 79.0765, label: "Sadar Ring Rd" },
     route_coords: [
-      [79.0882, 21.1498],
-      [79.0806, 21.1538],
-      [79.0765, 21.1585],
-      [79.0785, 21.1642],
+      [79.0882, 21.1498], // Central Depot
+      [79.0842, 21.1522], // Zero Mile
+      [79.0782, 21.1545], // Civil Lines
+      [79.0755, 21.1592], // Liberty Sq
+      [79.0798, 21.1652], // Sadar Residency Rd
+      [79.0825, 21.1748], // Mangalwari Bazar
+      [79.0846, 21.1865], // Mankapur Flyover
+      [79.0850, 21.1980], // Koradi Sadar Hub
     ],
     primary_station_id: "CS-04",
     backup_station_ids: ["CS-09"],
@@ -116,10 +129,14 @@ export const INITIAL_VEHICLES: DemoVehicle[] = [
     status: "Charging",
     location: { lat: 21.0842, lon: 79.0748, label: "Manish Nagar / CS-12 Bay A" },
     route_coords: [
-      [79.0882, 21.1498],
-      [79.0748, 21.0842],
-      [79.0120, 21.0950],
-      [78.9830, 21.1018],
+      [79.0882, 21.1498], // Central Depot
+      [79.0812, 21.1375], // Wardha Rd North
+      [79.0748, 21.0842], // CS-12 Manish Nagar
+      [79.0582, 21.0965], // Ring Road South-West
+      [79.0384, 21.1128], // Trimurti Nagar Sq
+      [79.0225, 21.1082], // Subhash Nagar / Hingna Rd
+      [79.0045, 21.1018], // Vasudev Nagar Metro
+      [78.9830, 21.1018], // Hingna MIDC Phase II
     ],
     primary_station_id: "CS-12",
     backup_station_ids: ["CS-19", "CS-09"],
@@ -150,9 +167,13 @@ export const INITIAL_VEHICLES: DemoVehicle[] = [
     status: "Available",
     location: { lat: 21.1498, lon: 79.0882, label: "Apex Central Depot" },
     route_coords: [
-      [79.0882, 21.1498],
-      [79.1045, 21.1585],
-      [79.1245, 21.1685],
+      [79.0882, 21.1498], // Central Depot
+      [79.0952, 21.1538], // Railway Station Flyover
+      [79.1045, 21.1612], // Indora Sq
+      [79.1165, 21.1745], // Automotive Sq
+      [79.1385, 21.1925], // Kamptee Rd NH-44
+      [79.1612, 21.2048], // Kanhan Approach
+      [79.1800, 21.2150], // Kamptee Hub
     ],
     primary_station_id: "CS-09",
     backup_station_ids: ["CS-12"],
@@ -183,9 +204,13 @@ export const INITIAL_VEHICLES: DemoVehicle[] = [
     status: "Delayed",
     location: { lat: 21.0965, lon: 79.0995, label: "Besa Link Rd" },
     route_coords: [
-      [79.0882, 21.1498],
-      [79.0995, 21.0965],
-      [79.1135, 21.0825],
+      [79.0882, 21.1498], // Central Depot
+      [79.0912, 21.1388], // Medical Sq
+      [79.0948, 21.1242], // Tukdoji Putla
+      [79.0978, 21.1112], // Manewada Sq Ring Rd
+      [79.1018, 21.0992], // Besa Link Rd
+      [79.1064, 21.0888], // Besa Power Grid
+      [79.1135, 21.0825], // Besa Cold Chain Depot
     ],
     primary_station_id: "CS-12",
     backup_station_ids: ["CS-09"],
@@ -410,6 +435,232 @@ export const INITIAL_DEMO_CHARGERS: ChargerStation[] = [
     availability_note: "Listed operational · Active EV-04 demo charging.",
     role_tag: "Nearby",
     distance_from_route_km: 2.1,
+    is_offline_simulated: false,
+  },
+  {
+    id: "CS-01",
+    name: "CS-01 · Sitabuldi Metro Hub",
+    corridor_label: "Sitabuldi Interchange DC",
+    operator: "MahaMetro EV Charge",
+    location: { lat: 21.1458, lon: 79.0825 },
+    address: "Sitabuldi Metro Station South Plaza, Nagpur 440012",
+    connectors: [
+      { type: "CCS2", raw_type: "CCS (Type 2)", power_kw: 60, current_type: "DC", quantity: 2 },
+      { type: "Type2", raw_type: "Type 2 (Socket)", power_kw: 22, current_type: "AC", quantity: 2 },
+    ],
+    max_power_kw: 60,
+    total_points: 4,
+    bays: 3,
+    operational_status: "operational",
+    live_availability_status: "unknown",
+    available_connectors_live: null,
+    availability_source: "ocm_static_listing",
+    availability_note: "Listed operational · Central Nagpur urban dispatch hub.",
+    role_tag: "Nearby",
+    distance_from_route_km: 0.6,
+    is_offline_simulated: false,
+  },
+  {
+    id: "CS-03",
+    name: "CS-03 · Dharampeth Fast Plaza",
+    corridor_label: "West High Court Rd DC",
+    operator: "Tata Power EZ Charge",
+    location: { lat: 21.1392, lon: 79.0598 },
+    address: "WHC Road, Dharampeth, Nagpur 440010",
+    connectors: [
+      { type: "CCS2", raw_type: "CCS (Type 2)", power_kw: 50, current_type: "DC", quantity: 2 },
+      { type: "Type2", raw_type: "Type 2", power_kw: 7.4, current_type: "AC", quantity: 1 },
+    ],
+    max_power_kw: 50,
+    total_points: 3,
+    bays: 2,
+    operational_status: "operational",
+    live_availability_status: "unknown",
+    available_connectors_live: null,
+    availability_source: "ocm_static_listing",
+    availability_note: "Listed operational · West corridor backup charging point.",
+    role_tag: "Backup",
+    distance_from_route_km: 1.5,
+    is_offline_simulated: false,
+  },
+  {
+    id: "CS-06",
+    name: "CS-06 · Trimurti Nagar Ring Hub",
+    corridor_label: "Ring Road West EV Station",
+    operator: "Jio-bp pulse",
+    location: { lat: 21.1128, lon: 79.0384 },
+    address: "Ring Road, Trimurti Nagar Square, Nagpur 440022",
+    connectors: [
+      { type: "CCS2", raw_type: "CCS (Type 2)", power_kw: 60, current_type: "DC", quantity: 2 },
+    ],
+    max_power_kw: 60,
+    total_points: 2,
+    bays: 2,
+    operational_status: "operational",
+    live_availability_status: "unknown",
+    available_connectors_live: null,
+    availability_source: "ocm_static_listing",
+    availability_note: "Listed operational · Connects Hingna MIDC and Wardha Rd corridors.",
+    role_tag: "Backup",
+    distance_from_route_km: 1.9,
+    is_offline_simulated: false,
+  },
+  {
+    id: "CS-08",
+    name: "CS-08 · Hingna MIDC Freight Hub",
+    corridor_label: "Hingna Industrial DC Plaza",
+    operator: "GreenFreight Corridor",
+    location: { lat: 21.0985, lon: 78.9945 },
+    address: "MIDC Hingna Road Phase II, Nagpur 440016",
+    connectors: [
+      { type: "CCS2", raw_type: "CCS (Type 2)", power_kw: 90, current_type: "DC", quantity: 3 },
+      { type: "Type2", raw_type: "Type 2", power_kw: 22, current_type: "AC", quantity: 1 },
+    ],
+    max_power_kw: 90,
+    total_points: 4,
+    bays: 3,
+    operational_status: "operational",
+    live_availability_status: "unknown",
+    available_connectors_live: null,
+    availability_source: "ocm_static_listing",
+    availability_note: "Listed operational · Heavy-duty industrial corridor hub.",
+    role_tag: "Nearby",
+    distance_from_route_km: 3.8,
+    is_offline_simulated: false,
+  },
+  {
+    id: "CS-11",
+    name: "CS-11 · Airport South Plaza",
+    corridor_label: "Nagpur Cargo Terminal EV",
+    operator: "Statiq Fast Network",
+    location: { lat: 21.0894, lon: 79.0548 },
+    address: "Dr. Babasaheb Ambedkar Airport Cargo Approach, Nagpur 440005",
+    connectors: [
+      { type: "CCS2", raw_type: "CCS (Type 2)", power_kw: 60, current_type: "DC", quantity: 2 },
+      { type: "Type2", raw_type: "Type 2", power_kw: 22, current_type: "AC", quantity: 1 },
+    ],
+    max_power_kw: 60,
+    total_points: 3,
+    bays: 2,
+    operational_status: "operational",
+    live_availability_status: "unknown",
+    available_connectors_live: null,
+    availability_source: "ocm_static_listing",
+    availability_note: "Listed operational · Mid-corridor backup between Sitabuldi and MIHAN.",
+    role_tag: "Backup",
+    distance_from_route_km: 0.7,
+    is_offline_simulated: false,
+  },
+  {
+    id: "CS-14",
+    name: "CS-14 · Besa Cold-Chain Point",
+    corridor_label: "Besa-Pipla Logistics Charger",
+    operator: "VoltGrid Nagpur",
+    location: { lat: 21.0862, lon: 79.1064 },
+    address: "Besa Main Road near Power Grid, Nagpur 440037",
+    connectors: [
+      { type: "CCS2", raw_type: "CCS (Type 2)", power_kw: 50, current_type: "DC", quantity: 2 },
+    ],
+    max_power_kw: 50,
+    total_points: 2,
+    bays: 2,
+    operational_status: "operational",
+    live_availability_status: "unknown",
+    available_connectors_live: null,
+    availability_source: "ocm_static_listing",
+    availability_note: "Listed operational · Serves south-east Besa delivery cluster.",
+    role_tag: "Nearby",
+    distance_from_route_km: 2.6,
+    is_offline_simulated: false,
+  },
+  {
+    id: "CS-15",
+    name: "CS-15 · Sadar Residency Hub",
+    corridor_label: "Sadar North Fast Charger",
+    operator: "ChargeZone",
+    location: { lat: 21.1664, lon: 79.0812 },
+    address: "Residency Road, Sadar, Nagpur 440001",
+    connectors: [
+      { type: "CCS2", raw_type: "CCS (Type 2)", power_kw: 60, current_type: "DC", quantity: 2 },
+      { type: "Type2", raw_type: "Type 2", power_kw: 11, current_type: "AC", quantity: 1 },
+    ],
+    max_power_kw: 60,
+    total_points: 3,
+    bays: 2,
+    operational_status: "operational",
+    live_availability_status: "unknown",
+    available_connectors_live: null,
+    availability_source: "ocm_static_listing",
+    availability_note: "Listed operational · North Nagpur commercial delivery charger.",
+    role_tag: "Nearby",
+    distance_from_route_km: 2.4,
+    is_offline_simulated: false,
+  },
+  {
+    id: "CS-17",
+    name: "CS-17 · Kalamna APMC Freight Bay",
+    corridor_label: "East Ring Road Logistics DC",
+    operator: "MahaCharge Network",
+    location: { lat: 21.1588, lon: 79.1392 },
+    address: "Kalamna Market Outer Ring Rd, Nagpur 440035",
+    connectors: [
+      { type: "CCS2", raw_type: "CCS (Type 2)", power_kw: 60, current_type: "DC", quantity: 2 },
+    ],
+    max_power_kw: 60,
+    total_points: 2,
+    bays: 2,
+    operational_status: "operational",
+    live_availability_status: "unknown",
+    available_connectors_live: null,
+    availability_source: "ocm_static_listing",
+    availability_note: "Listed operational · Wholesale market & east ring road hub.",
+    role_tag: "Nearby",
+    distance_from_route_km: 4.5,
+    is_offline_simulated: false,
+  },
+  {
+    id: "CS-21",
+    name: "CS-21 · Kamptee Highway Plaza",
+    corridor_label: "NH-44 North Corridor DC",
+    operator: "Tata Power EZ Charge",
+    location: { lat: 21.1965, lon: 79.1385 },
+    address: "Kamptee Road Automative Square North, Nagpur 440026",
+    connectors: [
+      { type: "CCS2", raw_type: "CCS (Type 2)", power_kw: 60, current_type: "DC", quantity: 2 },
+      { type: "Type2", raw_type: "Type 2", power_kw: 22, current_type: "AC", quantity: 1 },
+    ],
+    max_power_kw: 60,
+    total_points: 3,
+    bays: 2,
+    operational_status: "operational",
+    live_availability_status: "unknown",
+    available_connectors_live: null,
+    availability_source: "ocm_static_listing",
+    availability_note: "Listed operational · Supports Order #1025 Kamptee corridor.",
+    role_tag: "Nearby",
+    distance_from_route_km: 5.2,
+    is_offline_simulated: false,
+  },
+  {
+    id: "CS-23",
+    name: "CS-23 · Wadi Amravati Rd Hub",
+    corridor_label: "NH-53 West Freight Charger",
+    operator: "Jio-bp pulse",
+    location: { lat: 21.1524, lon: 79.0065 },
+    address: "Amravati Road, Wadi Naka, Nagpur 440023",
+    connectors: [
+      { type: "CCS2", raw_type: "CCS (Type 2)", power_kw: 60, current_type: "DC", quantity: 2 },
+    ],
+    max_power_kw: 60,
+    total_points: 2,
+    bays: 2,
+    operational_status: "operational",
+    live_availability_status: "unknown",
+    available_connectors_live: null,
+    availability_source: "ocm_static_listing",
+    availability_note: "Listed operational · Western highway entry hub.",
+    role_tag: "Nearby",
+    distance_from_route_km: 4.1,
     is_offline_simulated: false,
   },
 ];

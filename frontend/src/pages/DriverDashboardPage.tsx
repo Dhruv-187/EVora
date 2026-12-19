@@ -31,6 +31,7 @@ import {
 } from "../features/continuity/scenario";
 import type { ContinuityDriverId } from "../features/continuity/types";
 import type { IncidentEventType } from "../features/incidents/types";
+import type { DriverDutyStatus } from "../types/voltguard";
 import { sanitizeDecimalText, validateNumericField } from "../utils/numberInput";
 
 type DriverTab = "today" | "map" | "scan" | "profile";
@@ -56,6 +57,10 @@ export function DriverDashboardPage() {
     clearContinuityMessage,
     setRoleMode,
     incidentState,
+    drivers,
+    setDriverDutyStatus,
+    startDriverShift,
+    endDriverShift,
   } = useAppState();
 
   const [activeTab, setActiveTab] = useState<DriverTab>("today");
@@ -76,6 +81,10 @@ export function DriverDashboardPage() {
   const activeDriverId: ContinuityDriverId = continuityState.activeDriverId;
   const driverVehicle =
     vehicles.find((v) => v.vehicle_id === activeDriverId) ?? vehicles[0];
+  const matchedDriver =
+    drivers.find((d) => d.assigned_vehicle_id === driverVehicle.vehicle_id) ??
+    drivers.find((d) => d.driver_id === (isSender ? "DRV-101" : "DRV-104")) ??
+    drivers[0];
   const order1024 = orders.find((o) => o.order_id === "#1024") ?? orders[0];
 
   const { approvedPlan, custodyState, approvedRevision, lastMessage, lastError } =
@@ -323,8 +332,26 @@ export function DriverDashboardPage() {
             {/* Driver Identity & Floating Battery SOC Box (`128:3110`) */}
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0 space-y-1">
-                <div className="truncate text-[17px] font-semibold text-[var(--text-primary)]">
-                  {driverVehicle.driver}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="truncate text-[17px] font-semibold text-[var(--text-primary)]">
+                    {matchedDriver?.name ?? driverVehicle.driver}
+                  </span>
+                  {matchedDriver && (
+                    <StatusBadge
+                      tone={
+                        matchedDriver.duty_status === "Working"
+                          ? "success"
+                          : matchedDriver.duty_status === "On Route"
+                          ? "brand"
+                          : matchedDriver.duty_status === "On Break"
+                          ? "warning"
+                          : "neutral"
+                      }
+                      showIcon={false}
+                    >
+                      {matchedDriver.duty_status}
+                    </StatusBadge>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--text-secondary)]">
                   <span>Assigned vehicle · {driverVehicle.vehicle_id}</span>
@@ -361,6 +388,67 @@ export function DriverDashboardPage() {
                 </div>
               </div>
             </div>
+
+            {/* Live Shift & Duty Status Card (Driver <-> Manager <-> Admin synced) */}
+            {matchedDriver && (
+              <section
+                aria-label="Driver shift and duty controls"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-3"
+              >
+                <div className="space-y-0.5 text-[12px]">
+                  <div className="font-semibold text-[var(--text-primary)]">
+                    Shift &amp; Duty Controls ({matchedDriver.driver_id})
+                  </div>
+                  <div className="text-[11px] text-[var(--text-secondary)] tabular-nums">
+                    {matchedDriver.duty_status === "Duty Off"
+                      ? `Off duty${
+                          matchedDriver.shift_ended_at_ist
+                            ? ` · ended ${matchedDriver.shift_ended_at_ist} IST`
+                            : ""
+                        }`
+                      : `On shift (${matchedDriver.duty_status}) · started ${
+                          matchedDriver.shift_started_at_ist ?? "Active"
+                        } IST`}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(["Working", "On Route", "On Break"] as DriverDutyStatus[]).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => void setDriverDutyStatus(matchedDriver.driver_id, st)}
+                      aria-pressed={matchedDriver.duty_status === st}
+                      className={`min-h-[38px] rounded-[6px] border px-2.5 text-[11px] font-semibold transition-colors ${
+                        matchedDriver.duty_status === st
+                          ? "border-[var(--brand-action)] bg-[var(--brand-selected)] text-[var(--brand-action)]"
+                          : "border-[var(--border-subtle)] bg-white text-[var(--text-secondary)]"
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  ))}
+
+                  {matchedDriver.duty_status === "Duty Off" ? (
+                    <button
+                      type="button"
+                      onClick={() => void startDriverShift(matchedDriver.driver_id)}
+                      className="min-h-[38px] rounded-[6px] bg-[var(--brand-action)] px-3 text-[12px] font-semibold text-white hover:bg-[var(--brand-hover)]"
+                    >
+                      Start Shift
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void endDriverShift(matchedDriver.driver_id)}
+                      className="min-h-[38px] rounded-[6px] border border-[var(--status-critical)] bg-[var(--status-critical-surface)] px-3 text-[12px] font-semibold text-[var(--status-critical-text)] hover:bg-red-100"
+                    >
+                      End Shift
+                    </button>
+                  )}
+                </div>
+              </section>
+            )}
 
             {/* Hero Current Delivery Card (`128:3122`) */}
             <section

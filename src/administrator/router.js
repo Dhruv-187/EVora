@@ -9,6 +9,12 @@ import {
 import { callMlService } from "../shared/services/energyAdapter.js";
 import { geocoder, GeocoderError } from "../shared/services/geocoder.js";
 import { getActiveFailedStationIds, resetIncidents } from "../shared/services/incidentStore.js";
+import {
+  addDriver,
+  listDrivers,
+  resetDrivers,
+  updateDriver,
+} from "../shared/services/driversStore.js";
 import { ocmClient } from "../shared/services/ocmClient.js";
 import { evaluateContinuity } from "./services/continuityService.js";
 import { optimizeFleet } from "./services/fleetOptimizer.js";
@@ -189,6 +195,58 @@ administratorRouter.post("/continuity/reset", (_req, res) => {
   try {
     resetIncidents();
     return res.json(resetContinuityState());
+  } catch (err) {
+    return handleError(res, err);
+  }
+});
+
+// ==================== Driver Management & Fleet Assignment ====================
+
+// GET /drivers
+administratorRouter.get("/drivers", (_req, res) => {
+  try {
+    return res.json(listDrivers());
+  } catch (err) {
+    return handleError(res, err);
+  }
+});
+
+// POST /drivers
+administratorRouter.post("/drivers", (req, res) => {
+  try {
+    const result = addDriver(req.body || {});
+    return res.status(201).json(result);
+  } catch (err) {
+    return handleError(res, err);
+  }
+});
+
+// PATCH /drivers/:driverId
+administratorRouter.patch("/drivers/:driverId", (req, res) => {
+  try {
+    const result = updateDriver(req.params.driverId, req.body || {});
+    return res.json(result);
+  } catch (err) {
+    return handleError(res, err);
+  }
+});
+
+// PUT /drivers/:driverId/assign-vehicle
+administratorRouter.put("/drivers/:driverId/assign-vehicle", (req, res) => {
+  try {
+    const result = updateDriver(req.params.driverId, {
+      assigned_vehicle_id: req.body?.assigned_vehicle_id ?? req.body?.vehicle_id ?? null,
+    });
+    return res.json(result);
+  } catch (err) {
+    return handleError(res, err);
+  }
+});
+
+// POST /drivers/reset
+administratorRouter.post("/drivers/reset", (_req, res) => {
+  try {
+    return res.json(resetDrivers());
   } catch (err) {
     return handleError(res, err);
   }

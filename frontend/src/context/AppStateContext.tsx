@@ -682,7 +682,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }
     if (msg.vehicles) setVehicles(msg.vehicles);
     if (msg.orders) setOrders(msg.orders);
-    if (msg.chargers) setChargers(msg.chargers);
+    if (msg.chargers) {
+      const seen = new Set(msg.chargers.map((c) => c.id));
+      const missingFixtures = INITIAL_DEMO_CHARGERS.filter((c) => !seen.has(c.id));
+      setChargers([...msg.chargers, ...missingFixtures]);
+    }
     if (msg.notifications) setNotifications(msg.notifications);
     if (typeof msg.recoveryPlanApplied === "boolean") {
       setRecoveryPlanApplied(msg.recoveryPlanApplied);
@@ -820,7 +824,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
     const [, ocmRes] = await Promise.allSettled([
       getMlModelInfo().then((info) => setModelInfo(info)),
-      fetchChargers({ lat: 21.112, lon: 79.055, radius_km: 50, limit: 50 }),
+      fetchChargers({ lat: 21.112, lon: 79.055, radius_km: 120, limit: 80 }),
     ]);
 
     let mergedChargers = INITIAL_DEMO_CHARGERS;

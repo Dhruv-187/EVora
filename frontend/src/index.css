@@ -33,7 +33,11 @@ body,
 }
 
 .evora-light-map .leaflet-tile-pane {
-  filter: saturate(55%) brightness(102%) contrast(96%);
+  filter: saturate(92%) brightness(101%) contrast(102%);
+}
+
+.evora-satellite-map .leaflet-tile-pane {
+  filter: saturate(108%) contrast(103%);
 }
 
 .custom-map-pin {
@@ -57,8 +61,28 @@ body,
   animation: evoraRingPulse 2s ease-in-out infinite;
 }
 
+@keyframes evora-gps-pulse {
+  0% {
+    transform: translate(-50%, -50%) scale(0.75);
+    opacity: 0.72;
+  }
+  70% {
+    transform: translate(-50%, -50%) scale(1.65);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.65);
+    opacity: 0;
+  }
+}
+
+.evora-gps-halo {
+  animation: evora-gps-pulse 1.9s ease-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .evora-pulse-ring {
+  .evora-pulse-ring,
+  .evora-gps-halo {
     animation: none !important;
   }
 }

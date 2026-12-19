@@ -29,6 +29,7 @@ export function ExecutiveOverviewPage() {
     incidentState,
     continuityState,
     continuityEvaluation,
+    driversSummary,
     setRoleMode,
     setIncidentDrawerOpen,
   } = useAppState();
@@ -286,6 +287,53 @@ export function ExecutiveOverviewPage() {
                 : "No automatic plan satisfies deadline and battery reserve constraints."}
             </p>
           </div>
+        </div>
+      </section>
+
+      {/* Live Driver Duty Status Summary (`Executive Oversight`) */}
+      <section className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-[17px] font-semibold text-[var(--text-primary)]">
+                Driver duty status summary
+              </h2>
+              <ProvenanceBadge source="Simulated" compact />
+            </div>
+            <p className="text-[12px] text-[var(--text-secondary)]">
+              Live shift status across registered Nagpur fleet drivers · synced with Manager &amp; Driver consoles
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate("/drivers")}
+            className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[var(--brand-action)] bg-[var(--brand-selected)] px-3 text-[12px] font-semibold text-[var(--brand-action)] hover:bg-[#d8efed]"
+          >
+            Manage Drivers <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+          {[
+            { label: "Total Drivers", val: driversSummary.total_drivers, cls: "text-[var(--text-primary)]" },
+            { label: "Working", val: driversSummary.working_count, cls: "text-[var(--brand-action)]" },
+            { label: "On Route", val: driversSummary.on_route_count, cls: "text-[#1D4ED8]" },
+            { label: "On Break", val: driversSummary.on_break_count, cls: "text-[var(--status-warning-text)]" },
+            { label: "Duty Off", val: driversSummary.duty_off_count, cls: "text-[var(--text-secondary)]" },
+            { label: "Unassigned", val: driversSummary.unassigned_count, cls: "text-[var(--text-primary)]" },
+          ].map((item) => (
+            <div
+              key={item.label}
+              className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-3 py-2"
+            >
+              <div className="text-[11px] font-medium text-[var(--text-secondary)]">
+                {item.label}
+              </div>
+              <div className={`mt-0.5 text-[20px] font-semibold tabular-nums ${item.cls}`}>
+                {item.val}
+              </div>
+            </div>
+          ))}
         </div>
       </section>
 

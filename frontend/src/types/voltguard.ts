@@ -338,6 +338,34 @@ export interface OutageSimulationOutcome {
   warnings: string[];
 }
 
+export type DriverDutyStatus = "Working" | "On Route" | "On Break" | "Duty Off";
+
+export interface DriverProfile {
+  driver_id: string;
+  name: string;
+  initials: string;
+  phone: string;
+  license_number: string;
+  depot_name: string;
+  assigned_vehicle_id: string | null;
+  duty_status: DriverDutyStatus;
+  shift_started_at_ist: string | null;
+  shift_ended_at_ist: string | null;
+  notes: string | null;
+  updated_at_utc: string;
+}
+
+export interface DriversDutySummary {
+  total_drivers: number;
+  working_count: number;
+  on_route_count: number;
+  on_break_count: number;
+  duty_off_count: number;
+  active_on_duty_count: number;
+  assigned_count: number;
+  unassigned_count: number;
+}
+
 export interface AppNotification {
   id: string;
   title: string;

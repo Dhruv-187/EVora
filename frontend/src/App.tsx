@@ -8,6 +8,7 @@ import { ChargingPage } from "./pages/ChargingPage";
 import { CommandCenterPage } from "./pages/CommandCenterPage";
 import { DispatchPage } from "./pages/DispatchPage";
 import { DriverDashboardPage } from "./pages/DriverDashboardPage";
+import { DriversPage } from "./pages/DriversPage";
 import { ExecutiveOverviewPage } from "./pages/ExecutiveOverviewPage";
 import { FleetPage } from "./pages/FleetPage";
 import { ResilienceLabPage } from "./pages/ResilienceLabPage";
@@ -24,6 +25,7 @@ function AppContent() {
       {roleMode === "admin" ? (
         <Routes>
           <Route path="/executive" element={<ExecutiveOverviewPage />} />
+          <Route path="/drivers" element={<DriversPage />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="*" element={<Navigate to="/executive" replace />} />
         </Routes>
@@ -31,6 +33,7 @@ function AppContent() {
         <Routes>
           <Route path="/" element={<CommandCenterPage />} />
           <Route path="/fleet" element={<FleetPage />} />
+          <Route path="/drivers" element={<DriversPage />} />
           <Route path="/dispatch" element={<DispatchPage />} />
           <Route path="/charging" element={<ChargingPage />} />
           <Route path="/resilience" element={<ResilienceLabPage />} />
