@@ -1,0 +1,37 @@
+{
+  "train": {
+    "n_samples": 215,
+    "mae_kwh": 0.78799,
+    "rmse_kwh": 2.40234,
+    "r2": 0.97171,
+    "bias_kwh": -0.36362
+  },
+  "cal": {
+    "n_samples": 71,
+    "mae_kwh": 0.53614,
+    "rmse_kwh": 1.57479,
+    "r2": 0.94624,
+    "bias_kwh": -0.30252
+  },
+  "test_known": {
+    "n_samples": 64,
+    "mae_kwh": 0.73948,
+    "rmse_kwh": 2.0541,
+    "r2": 0.98088,
+    "bias_kwh": -0.51075
+  },
+  "test_unseen": {
+    "n_samples": 80,
+    "mae_kwh": 1.31483,
+    "rmse_kwh": 2.88947,
+    "r2": 0.86936,
+    "bias_kwh": -0.92012
+  },
+  "test_all": {
+    "n_samples": 144,
+    "mae_kwh": 1.05912,
+    "rmse_kwh": 2.55217,
+    "r2": 0.95127,
+    "bias_kwh": -0.73818
+  }
+}

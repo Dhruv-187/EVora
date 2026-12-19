@@ -1,0 +1,164 @@
+{
+  "acquired_at_utc": "2026-12-19T19:13:21.337486+00:00",
+  "free_disk_gb_before": 337.52,
+  "datasets": {
+    "open_ehgv": {
+      "license": "CC BY 4.0 (data/docs), MIT (code)",
+      "doi": "10.6084/m9.figshare.35234818",
+      "archive": {
+        "path": "C:\\Users\\Rudra\\.gemini\\antigravity\\scratch\\ev-battery-intelligence\\ml\\advanced_ev_intelligence\\data\\raw\\open_ehgv\\archives\\open-ehgv-dataset-main.zip",
+        "size_bytes": 710595,
+        "md5": "7cc05a71d5e8f1d5be2e97d99edd896e",
+        "checksum_verified": false,
+        "cached": true
+      },
+      "extracted_dir": "C:\\Users\\Rudra\\.gemini\\antigravity\\scratch\\ev-battery-intelligence\\ml\\advanced_ev_intelligence\\data\\raw\\open_ehgv\\extracted"
+    },
+    "ved_eved": {
+      "license": "Apache-2.0",
+      "cached_dir": "C:\\Users\\Rudra\\.gemini\\antigravity\\scratch\\ev-battery-intelligence\\data\\raw\\eved",
+      "static_metadata_file": "C:\\Users\\Rudra\\.gemini\\antigravity\\scratch\\ev-battery-intelligence\\data\\raw\\eved\\VED_Static_Data_PHEV_EV.xlsx",
+      "weekly_files": [
+        {
+          "name": "eVED_171101_week.csv",
+          "size_mb": 120.25,
+          "md5": "cc1b8a57cf533c30a70a7185811ede3e"
+        },
+        {
+          "name": "eVED_171206_week.csv",
+          "size_mb": 153.92,
+          "md5": "44517ac4b56eb542fef639575f4a1145"
+        },
+        {
+          "name": "eVED_180110_week.csv",
+          "size_mb": 143.51,
+          "md5": "f262e272007b788431dff79d0d768864"
+        },
+        {
+          "name": "eVED_180718_week.csv",
+          "size_mb": 103.95,
+          "md5": "b4f17a91a4ca8f2f43767b8a8cb059d0"
+        }
+      ]
+    },
+    "batterylife_li_ion": {
+      "source": "https://zenodo.org/records/19688272 (Official BatteryLife Processed Release)",
+      "repository": "https://github.com/Ruifeng-Tan/BatteryLife",
+      "excluded_non_li_ion_archives": [
+        "NA-ion.zip",
+        "ZN-coin.zip"
+      ],
+      "extracted_dir": "C:\\Users\\Rudra\\.gemini\\antigravity\\scratch\\ev-battery-intelligence\\ml\\advanced_ev_intelligence\\data\\raw\\batterylife\\extracted",
+      "files": [
+        {
+          "filename": "READMEs.zip",
+          "url": "https://zenodo.org/api/records/19688272/files/READMEs.zip/content",
+          "md5": "f1b28ff26d2cbb1e81455518be9b0e23",
+          "size_mb": 0.02,
+          "cohort": "metadata_readmes",
+          "path": "C:\\Users\\Rudra\\.gemini\\antigravity\\scratch\\ev-battery-intelligence\\ml\\advanced_ev_intelligence\\data\\raw\\batterylife\\archives\\READMEs.zip",
+          "size_bytes": 17166,
+          "checksum_verified": true,
+          "cached": true
+        },
+        {
+          "filename": "Life_labels.zip",
+          "url": "https://zenodo.org/api/records/19688272/files/Life%20labels.zip/content",
+          "md5": "cd0cc01a7211972be45e8e38d86cdeca",
+          "size_mb": 0.01,
+          "cohort": "life_labels",
+          "path": "C:\\Users\\Rudra\\.gemini\\antigravity\\scratch\\ev-battery-intelligence\\ml\\advanced_ev_intelligence\\data\\raw\\batterylife\\archives\\Life_labels.zip",
+          "size_bytes": 12586,
+          "checksum_verified": true,
+          "cached": true
+        },
+        {
+          "filename": "UL_PUR.zip",
+          "url": "https://zenodo.org/api/records/19688272/files/UL_PUR.zip/content",
+          "md5": "65551018b3d67d96eda724552a0360bd",
+          "size_mb": 5.97,
+          "cohort": "UL_PUR (NCA 18650)",
+          "path": "C:\\Users\\Rudra\\.gemini\\antigravity\\scratch\\ev-battery-intelligence\\ml\\advanced_ev_intelligence\\data\\raw\\batterylife\\archives\\UL_PUR.zip",
+          "size_bytes": 5965577,
+          "checksum_verified": true,
+          "cached": true
+        },
+        {
+          "filename": "CALB.zip",
+          "url": "https://zenodo.org/api/records/19688272/files/CALB.zip/content",
+          "md5": "2b1006e96e0ca42765a732060f964687",
+          "size_mb": 12.67,
+          "cohort": "CALB (LFP Prismatic 0-45C)",
+          "path": "C:\\Users\\Rudra\\.gemini\\antigravity\\scratch\\ev-battery-intelligence\\ml\\advanced_ev_intelligence\\data\\raw\\batterylife\\archives\\CALB.zip",
+          "size_bytes": 12671967,
+          "checksum_verified": true,
+          "cached": true
+        },
+        {
+          "filename": "HNEI.zip",
+          "url": "https://zenodo.org/api/records/19688272/files/HNEI.zip/content",
+          "md5": "27d009bbb908f04e90ecd9a145d81b62",
+          "size_mb": 43.06,
+          "cohort": "HNEI (NMC-LCO 18650)",
+          "path": "C:\\Users\\Rudra\\.gemini\\antigravity\\scratch\\ev-battery-intelligence\\ml\\advanced_ev_intelligence\\data\\raw\\batterylife\\archives\\HNEI.zip",
+          "size_bytes": 43057070,
+          "checksum_verified": true,
+          "cached": true
+        },
+        {
+          "filename": "MICH_EXP.zip",
+          "url": "https://zenodo.org/api/records/19688272/files/MICH_EXP.zip/content",
+          "md5": "e267051a90f0fc02f8e6701b9f3ecc58",
+          "size_mb": 67.61,
+          "cohort": "MICH_EXP (NMC Pouch)",
+          "path": "C:\\Users\\Rudra\\.gemini\\antigravity\\scratch\\ev-battery-intelligence\\ml\\advanced_ev_intelligence\\data\\raw\\batterylife\\archives\\MICH_EXP.zip",
+          "size_bytes": 67614388,
+          "checksum_verified": true,
+          "cached": true
+        },
+        {
+          "filename": "CALCE.zip",
+          "url": "https://zenodo.org/api/records/19688272/files/CALCE.zip/content",
+          "md5": "f0f5f1436bc7182d7d5cda05423de8c7",
+          "size_mb": 88.87,
+          "cohort": "CALCE (LCO Prismatic CS2/CX2)",
+          "path": "C:\\Users\\Rudra\\.gemini\\antigravity\\scratch\\ev-battery-intelligence\\ml\\advanced_ev_intelligence\\data\\raw\\batterylife\\archives\\CALCE.zip",
+          "size_bytes": 88872498,
+          "checksum_verified": true,
+          "cached": true
+        },
+        {
+          "filename": "SNL.zip",
+          "url": "https://zenodo.org/api/records/19688272/files/SNL.zip/content",
+          "md5": "900a5bb283ffb0b3255da618118510b7",
+          "size_mb": 115.19,
+          "cohort": "SNL (Sandia LFP/NMC/NCA 18650 Multi-Temp/DoD/C-rate)",
+          "path": "C:\\Users\\Rudra\\.gemini\\antigravity\\scratch\\ev-battery-intelligence\\ml\\advanced_ev_intelligence\\data\\raw\\batterylife\\archives\\SNL.zip",
+          "size_bytes": 115187861,
+          "checksum_verified": true,
+          "cached": true
+        }
+      ]
+    }
+  },
+  "gated_or_unavailable_sources": {
+    "kuleuven_bev_10_48804_8KPDTW": {
+      "doi": "https://doi.org/10.48804/8KPDTW",
+      "resolved_url": "https://idp.kuleuven.be/idp/profile/SAML2/Redirect/SSO?execution=e1s1",
+      "public_direct_download_available": false,
+      "status": "institutional_saml2_sso_required",
+      "note": "KU Leuven RDR currently redirects unauthenticated requests to idp.kuleuven.be SAML2 Central Login; no synthetic substitute used."
+    },
+    "doe_livewire_220ev_box_truck": {
+      "url": "https://livewire.energy.gov/ds/pilot-heavy-duty-ev-deployment/220ev-box-truck-telemetry",
+      "public_direct_download_available": false,
+      "status": "restricted_project_authentication_required",
+      "note": "DOE Livewire PILOT-HEAVY-DUTY-EV-DEPLOYMENT requires authenticated project-level permissions."
+    },
+    "mit_61598_electric_truck_study": {
+      "public_direct_download_available": false,
+      "status": "aggregate_study_only_no_public_row_level_telemetry",
+      "note": "Published paper reports fleet-scale modelling across 61,598 trucks; underlying row-level telematics are not publicly downloadable."
+    }
+  }
+}

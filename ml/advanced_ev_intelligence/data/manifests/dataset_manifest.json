@@ -1,0 +1,258 @@
+{
+  "project": "EVora \u2014 Advanced Hybrid EV Intelligence",
+  "generated_at_utc": "2026-12-19T19:13:26.440248+00:00",
+  "acquired_datasets": [
+    {
+      "dataset_name": "Vehicle Energy Dataset (VED) & Extended VED (eVED)",
+      "source_url": "https://github.com/gsoh/VED | https://github.com/zhangsl2013/eVED | https://huggingface.co/datasets/jwsouza13/ved",
+      "version": "eVED v1.0 (4 multi-season weekly slices + static EV/PHEV metadata)",
+      "license": "Apache-2.0",
+      "download_date": "2026-12-19T19:13:26.440248+00:00",
+      "file_names": [
+        "VED_Static_Data_PHEV_EV.xlsx",
+        "eVED_171101_week.csv",
+        "eVED_171206_week.csv",
+        "eVED_180110_week.csv",
+        "eVED_180718_week.csv"
+      ],
+      "record_counts": {
+        "raw_timeseries_rows_across_4_weeks": 2028440,
+        "static_phev_ev_vehicles": 27
+      },
+      "vehicle_or_battery_counts": {
+        "pure_bev_vehicles": 3,
+        "phev_vehicles": 24,
+        "ice_vehicles_excluded": true
+      },
+      "feature_columns": [
+        "DayNum",
+        "VehId",
+        "Trip",
+        "Timestamp(ms)",
+        "Latitude[deg]",
+        "Longitude[deg]",
+        "Vehicle Speed[km/h]",
+        "MAF[g/sec]",
+        "Engine RPM[RPM]",
+        "Absolute Load[%]",
+        "OAT[DegC]",
+        "Fuel Rate[L/hr]",
+        "Air Conditioning Power[kW]",
+        "Air Conditioning Power[Watts]",
+        "Heater Power[Watts]",
+        "HV Battery Current[A]",
+        "HV Battery SOC[%]",
+        "HV Battery Voltage[V]",
+        "Short Term Fuel Trim Bank 1[%]",
+        "Short Term Fuel Trim Bank 2[%]",
+        "Long Term Fuel Trim Bank 1[%]",
+        "Long Term Fuel Trim Bank 2[%]",
+        "Elevation Raw[m]",
+        "Elevation Smoothed[m]",
+        "Gradient",
+        "Energy_Consumption",
+        "Matchted Latitude[deg]",
+        "Matched Longitude[deg]",
+        "Match Type",
+        "Class of Speed Limit",
+        "Speed Limit[km/h]",
+        "Speed Limit with Direction[km/h]",
+        "Intersection",
+        "Bus Stops",
+        "Focus Points"
+      ],
+      "target_columns": [
+        "derived_battery_energy_kwh (-V * I * dt / 3.6e6)"
+      ],
+      "known_quality_issues": [
+        "Only 3 pure BEVs (2013 Nissan Leaf) and 24 PHEVs out of 383 total fleet vehicles; ICE rows and PHEV engine-on segments must be excluded.",
+        "OAT[DegC] and auxiliary HVAC channels have vehicle-dependent missingness.",
+        "GPS altitude spikes (>8 m/step) require smoothed elevation channel and step clamping."
+      ],
+      "processing_history": "Filtered strictly to VehId in VED_Static_Data_PHEV_EV.xlsx; excluded ICE-active PHEV segments; integrated battery-side V*I*dt energy without interpolating large logger gaps.",
+      "citation": "Oh, G., LeBlanc, D. J., & Peng, H. (2022). Vehicle Energy Dataset (VED), A Large-Scale Dataset for Vehicle Energy Consumption Research. IEEE Trans. ITS. Extended with OSM attributes in Zhang et al. (eVED)."
+    },
+    {
+      "dataset_name": "Open eHGV Commercial Electric Truck Dataset",
+      "source_url": "https://github.com/jamiesands/open-ehgv-dataset | https://doi.org/10.6084/m9.figshare.35234818",
+      "version": "v1.1 (23 Nov - 4 Dec, 12 operating days, ~2,533 km)",
+      "license": "CC BY 4.0 (data & documentation), MIT (code)",
+      "download_date": "2026-12-19T19:13:26.440248+00:00",
+      "file_names": [
+        "charger_intervals.parquet",
+        "charger_sessions.parquet",
+        "charging_sessions.parquet",
+        "daily_summary.parquet",
+        "energy_counters.parquet",
+        "positions.parquet",
+        "site_charging_load.parquet",
+        "stops.parquet",
+        "tariff.parquet",
+        "vehicle_status.parquet",
+        "vehicles.parquet"
+      ],
+      "record_counts": {
+        "charger_intervals.parquet": 223,
+        "charger_sessions.parquet": 37,
+        "charging_sessions.parquet": 18,
+        "daily_summary.parquet": 24,
+        "energy_counters.parquet": 1434,
+        "positions.parquet": 7023,
+        "site_charging_load.parquet": 576,
+        "stops.parquet": 229,
+        "tariff.parquet": 2,
+        "vehicle_status.parquet": 8605,
+        "vehicles.parquet": 2
+      },
+      "vehicle_or_battery_counts": {
+        "commercial_electric_trucks": 2,
+        "truck_A": "Renault E-Tech T 4x2 42t tractor (540 kWh nameplate)",
+        "truck_B": "Renault D Wide Z.E. rigid multi-drop"
+      },
+      "feature_columns": [
+        "truck_id",
+        "timestamp_utc",
+        "trigger",
+        "lat",
+        "lon",
+        "location_precision",
+        "speed_kmh",
+        "odometer_km",
+        "soc_pct",
+        "range_km",
+        "charging_status",
+        "charging_power_kw",
+        "charge_target_pct",
+        "axle_front_kg",
+        "axle_rear_kg",
+        "trailer_weight_kg",
+        "ambient_temp_c",
+        "battery_preconditioning",
+        "truck_id",
+        "timestamp_utc",
+        "odometer_km",
+        "energy_used_kwh",
+        "energy_used_incl_plugged_kwh",
+        "propulsion_kwh",
+        "regen_kwh",
+        "aux_hv_kwh",
+        "aux_lv_kwh",
+        "battery_heating_kwh",
+        "air_compressor_kwh",
+        "energy_moving_kwh",
+        "energy_stationary_kwh",
+        "charged_ac_kwh",
+        "charged_dc_kwh",
+        "motor_hours",
+        "counter_reliable"
+      ],
+      "target_columns": [
+        "energy_used_kwh (diff of verified energy_counters rows)"
+      ],
+      "known_quality_issues": [
+        "Truck B battery SOC and energy counters were frozen/corrupted prior to 2-3 Dec reset (+10,000 kWh step); counter_reliable == False rows must be excluded.",
+        "GPS away-stops are blurred to H3 resolution-7 cell centres (h3_r7_centre), causing GPS distance to under-read by 5.3%-20%; odometer_km must be used for distance.",
+        "positions and vehicle_status contain multi-trigger timestamps requiring deduplication on (truck_id, timestamp_utc).",
+        "Charger-metered energy (charger_sessions.energy_delivered_kwh) exceeds truck-received battery energy by median 2.36% due to conversion/auxiliary losses."
+      ],
+      "processing_history": "Enforced counter_reliable == True, deduplicated (truck_id, timestamp_utc), used odometer_km diffs, separated driving vs charging intervals, and kept charger-side vs battery-side kWh distinct.",
+      "citation": "Sands, J. / TwentyForty & Welch Group (2026). Open eHGV Dataset (v1.1). Figshare DOI: 10.6084/m9.figshare.35234818. CC BY 4.0."
+    },
+    {
+      "dataset_name": "BatteryLife Standardized Lithium-Ion Battery Aging Cohorts",
+      "source_url": "https://github.com/Ruifeng-Tan/BatteryLife | https://zenodo.org/records/19688272",
+      "version": "BatteryLife Processed (Zenodo 19688272 / v12 standardized format)",
+      "license": "MIT (BatteryLife benchmark code); underlying cohorts CC BY 4.0 / public academic open-access (CALCE, Sandia SNL, HNEI, UL-Purdue, MICH, CALB)",
+      "download_date": "2026-12-19T19:13:26.440248+00:00",
+      "file_names": [
+        "CALB (27 .pkl cells)",
+        "CALCE (13 .pkl cells)",
+        "HNEI (14 .pkl cells)",
+        "MICH_EXP (18 .pkl cells)",
+        "SNL (61 .pkl cells)",
+        "UL_PUR (10 .pkl cells)"
+      ],
+      "record_counts": {
+        "total_cell_pkl_files": 143,
+        "by_cohort": {
+          "CALB": 27,
+          "CALCE": 13,
+          "HNEI": 14,
+          "MICH_EXP": 18,
+          "SNL": 61,
+          "UL_PUR": 10
+        }
+      },
+      "vehicle_or_battery_counts": {
+        "total_li_ion_cells_acquired": 143,
+        "sampled_cathode_chemistries": {
+          "NMC": 31,
+          "LICOO2": 13,
+          "LICOO2+LINI0.4CO0.4MN0.2O2": 3,
+          "NMC111": 4,
+          "LFP": 3,
+          "NCA": 5,
+          "LINI0.8CO0.15AL0.05O2": 2
+        },
+        "excluded_non_li_ion_cohorts": [
+          "NA-ion",
+          "ZN-coin"
+        ]
+      },
+      "feature_columns": [
+        "cell_id",
+        "cycle_data",
+        "form_factor",
+        "anode_material",
+        "cathode_material",
+        "electrolyte_material",
+        "nominal_capacity_in_Ah",
+        "depth_of_charge",
+        "depth_of_discharge",
+        "already_spent_cycles",
+        "max_voltage_limit_in_V",
+        "min_voltage_limit_in_V",
+        "max_current_limit_in_A",
+        "min_current_limit_in_A",
+        "reference",
+        "description",
+        "charge_protocol",
+        "discharge_protocol",
+        "SOC_interval"
+      ],
+      "target_columns": [
+        "capacity_fade_pct (100 * (1 - Q_discharge / Q_initial))",
+        "soh_pct (100 * Q_discharge / Q_initial)",
+        "cycle_life_eol (from Life labels/*.json)"
+      ],
+      "known_quality_issues": [
+        "Cell-level laboratory cycling under controlled thermal chambers differs from multi-cell EV packs with active BMS thermal regulation.",
+        "Occasional single-cycle RPT/rest capacity glitches (>108% nominal) require physical outlier filtering.",
+        "Different cohorts terminate at different EOL thresholds (e.g. 80% vs 70% SOH)."
+      ],
+      "processing_history": "Verified Zenodo MD5 checksums, excluded Na-ion and Zn-ion archives, normalized cathode chemistries (LFP, NMC, NCA, LCO), and enforced strict cell_id group splitting.",
+      "citation": "Tan, R., et al. (2025). BatteryLife: A Comprehensive Dataset and Benchmark for Battery Life Prediction. KDD 2025 (DOI: 10.1145/3711896.3737372)."
+    }
+  ],
+  "gated_or_excluded_external_sources": {
+    "kuleuven_bev_10_48804_8KPDTW": {
+      "doi": "https://doi.org/10.48804/8KPDTW",
+      "resolved_url": "https://idp.kuleuven.be/idp/profile/SAML2/Redirect/SSO?execution=e1s1",
+      "public_direct_download_available": false,
+      "status": "institutional_saml2_sso_required",
+      "note": "KU Leuven RDR currently redirects unauthenticated requests to idp.kuleuven.be SAML2 Central Login; no synthetic substitute used."
+    },
+    "doe_livewire_220ev_box_truck": {
+      "url": "https://livewire.energy.gov/ds/pilot-heavy-duty-ev-deployment/220ev-box-truck-telemetry",
+      "public_direct_download_available": false,
+      "status": "restricted_project_authentication_required",
+      "note": "DOE Livewire PILOT-HEAVY-DUTY-EV-DEPLOYMENT requires authenticated project-level permissions."
+    },
+    "mit_61598_electric_truck_study": {
+      "public_direct_download_available": false,
+      "status": "aggregate_study_only_no_public_row_level_telemetry",
+      "note": "Published paper reports fleet-scale modelling across 61,598 trucks; underlying row-level telematics are not publicly downloadable."
+    }
+  },
+  "synthetic_data_policy": "Zero synthetic records used in any training, calibration, or evaluation table."
+}
