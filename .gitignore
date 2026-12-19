@@ -1,0 +1,15 @@
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Virtual environments & secrets
+.venv/
+venv/
+env/
+.env
+
+# Large raw eVED weekly telemetry archives (>100 MB each; auto-downloaded via `python -m src.data_downloader`)
+data/raw/eved/eVED_*_week.csv
+*.part
