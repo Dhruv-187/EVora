@@ -268,7 +268,7 @@ export function QrScanner({
       {/* Mandatory stationary guard */}
       <label
         htmlFor={safetyId}
-        className="flex cursor-pointer items-start gap-2.5 rounded-[8px] border border-[#f3d19e] bg-[var(--status-warning-surface)] p-3 text-[12px] text-[var(--status-warning-text)]"
+        className="flex min-h-[48px] cursor-pointer items-center gap-3 rounded-[8px] border border-[#f3d19e] bg-[var(--status-warning-surface)] p-3 text-[12px] text-[var(--status-warning-text)]"
       >
         <input
           id={safetyId}
@@ -276,7 +276,7 @@ export function QrScanner({
           checked={stationaryConfirmed}
           disabled={disabled}
           onChange={(e) => onStationaryChange?.(e.target.checked)}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-[#08776d]"
+          className="h-5 w-5 shrink-0 accent-[#087f7b]"
         />
         <span>
           <strong className="inline-flex items-center gap-1">

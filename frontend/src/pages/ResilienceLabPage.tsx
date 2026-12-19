@@ -1,15 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
-  BatteryCharging,
   Check,
   CheckCircle2,
   FlaskConical,
   Info,
   MapPin,
-  Pause,
-  Play,
   RotateCcw,
   Sparkles,
   X,
@@ -17,19 +15,35 @@ import {
 import { estimateChargingDurationMl, fetchChargers } from "../api/charging";
 import { predictEnergyConsumption } from "../api/battery";
 import { extractApiError } from "../api/client";
+import { isTrainedMlSource } from "../api/optimization";
 import { replanFleetOutage, simulateChargerOutage } from "../api/resilience";
 import {
   calculateDetour,
   evaluateRouteReliability,
   planRouteWithCharging,
 } from "../api/routing";
-import { NagpurMap } from "../components/NagpurMap";
+import { NagpurMap, type GhostComparisonRoute } from "../components/NagpurMap";
 import { ProvenanceBadge } from "../components/ProvenanceBadge";
+import {
+  SimulationPlaybackBar,
+  type PlaybackSpeed,
+} from "../components/SimulationPlaybackBar";
 import { useAppState } from "../context/AppStateContext";
 import { INITIAL_DEMO_CHARGERS } from "../data/nagpurFixtures";
 import { ContinuityPanel } from "../features/continuity/ContinuityPanel";
-import type { ChargerStation, DemoVehicle, SharedRecoveryPlanSummary } from "../types/voltguard";
+import type { ChargerStation, SharedRecoveryPlanSummary } from "../types/voltguard";
 import { sanitizeDecimalText, validateNumericField } from "../utils/numberInput";
+import {
+  type SavedSimulationRun,
+  type ScenarioPlaybackConfig,
+  buildSavedRunSnapshot,
+  buildScenarioTimelineDetails,
+  computeSavedRunFrameAtProgress,
+  computeScenarioFrameAtProgress,
+  loadSavedRunsFromStorage,
+  persistSavedRunsToStorage,
+  sanitizeRouteCoords,
+} from "../utils/pathReplay";
 
 type ComparisonView = "original" | "disrupted" | "recovery";
 
@@ -99,69 +113,6 @@ interface OutageComparisonResult {
   warnings: string[];
 }
 
-function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLon = toRad(lon2 - lon1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-  return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
-function interpolatePolyline(
-  geoJsonCoords: [number, number][],
-  progress: number
-): { lat: number; lon: number } | null {
-  if (!geoJsonCoords || geoJsonCoords.length === 0) return null;
-  if (geoJsonCoords.length === 1) return { lat: geoJsonCoords[0][1], lon: geoJsonCoords[0][0] };
-  const segLengths: number[] = [];
-  let totalLen = 0;
-  for (let i = 0; i < geoJsonCoords.length - 1; i++) {
-    const d = haversineMeters(
-      geoJsonCoords[i][1],
-      geoJsonCoords[i][0],
-      geoJsonCoords[i + 1][1],
-      geoJsonCoords[i + 1][0]
-    );
-    segLengths.push(d);
-    totalLen += d;
-  }
-  if (totalLen <= 0) return { lat: geoJsonCoords[0][1], lon: geoJsonCoords[0][0] };
-  const targetDist = Math.max(0, Math.min(1, progress)) * totalLen;
-  let acc = 0;
-  for (let i = 0; i < segLengths.length; i++) {
-    const segLen = segLengths[i];
-    if (acc + segLen >= targetDist || i === segLengths.length - 1) {
-      const localT = segLen > 0 ? Math.min(1, Math.max(0, (targetDist - acc) / segLen)) : 0;
-      const [lon1, lat1] = geoJsonCoords[i];
-      const [lon2, lat2] = geoJsonCoords[i + 1];
-      return { lat: lat1 + (lat2 - lat1) * localT, lon: lon1 + (lon2 - lon1) * localT };
-    }
-    acc += segLen;
-  }
-  const last = geoJsonCoords[geoJsonCoords.length - 1];
-  return { lat: last[1], lon: last[0] };
-}
-
-function closestProgressOnRoute(
-  coords: [number, number][],
-  targetLat: number,
-  targetLon: number
-): number {
-  if (!coords || coords.length < 2) return 0.5;
-  let bestIdx = 0;
-  let bestDist = Infinity;
-  coords.forEach(([lon, lat], i) => {
-    const d = haversineMeters(lat, lon, targetLat, targetLon);
-    if (d < bestDist) {
-      bestDist = d;
-      bestIdx = i;
-    }
-  });
-  return Math.max(0.15, Math.min(0.85, bestIdx / (coords.length - 1)));
-}
-
 function computeEndSocAfterDelivery(
   initialSocPct: number,
   deliveredKwh: number,
@@ -173,9 +124,15 @@ function computeEndSocAfterDelivery(
   return Number(((endKwh / effectiveCapKwh) * 100).toFixed(1));
 }
 
+function toFiniteNumber(val: unknown, fallback = 0): number {
+  const num = typeof val === "number" ? val : Number(val);
+  return Number.isFinite(num) ? num : fallback;
+}
+
 export function ResilienceLabPage() {
   const navigate = useNavigate();
   const {
+    vehicles: sharedVehicles,
     chargers: sharedChargers,
     setFailedStationIds,
     recoveryPlanApplied,
@@ -191,7 +148,14 @@ export function ResilienceLabPage() {
     approveContinuityPlan,
   } = useAppState();
 
-  const [labMode, setLabMode] = useState<"continuity" | "corridor">("continuity");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlView = searchParams.get("view");
+  const labMode: "continuity" | "corridor" = urlView === "corridor" ? "corridor" : "continuity";
+  const setLabMode = (mode: "continuity" | "corridor") => {
+    setSearchParams(mode === "corridor" ? { view: "corridor" } : { view: "continuity" }, {
+      replace: true,
+    });
+  };
   const cs12Reported = incidentState.reports.some(
     (r) => r.stationId === "CS-12" && r.status === "active" && r.eventType === "failed"
   );
@@ -217,11 +181,45 @@ export function ResilienceLabPage() {
   const [showScoringModal, setShowScoringModal] = useState(false);
   const [showReviewConfirmModal, setShowReviewConfirmModal] = useState(false);
 
-  // Ref-guarded Playback Animation
+  // Ref-guarded 60fps requestAnimationFrame Playback, Tracking, & Saved Run State
   const [simPlaying, setSimPlaying] = useState(false);
   const [simProgress, setSimProgress] = useState(0);
-  const simTimerRef = useRef<number | null>(null);
+  const [playbackSpeed, setPlaybackSpeed] = useState<PlaybackSpeed>(1);
+  const [followVehicle, setFollowVehicle] = useState(false);
+  const [followInterrupted, setFollowInterrupted] = useState(false);
+  const [showComparisonLayer, setShowComparisonLayer] = useState(false);
+  const [previousRouteSnapshot, setPreviousRouteSnapshot] = useState<GhostComparisonRoute | null>(
+    null
+  );
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [savedRuns, setSavedRuns] = useState<SavedSimulationRun[]>(() =>
+    loadSavedRunsFromStorage()
+  );
+  const [selectedSavedRunId, setSelectedSavedRunId] = useState<string>(() => {
+    const initial = loadSavedRunsFromStorage();
+    return initial[0]?.runId ?? "";
+  });
+  const [activeSavedRun, setActiveSavedRun] = useState<SavedSimulationRun | null>(null);
+
+  const rafIdRef = useRef<number | null>(null);
+  const lastFrameMsRef = useRef<number | null>(null);
   const simPlayingRef = useRef(false);
+  const simProgressRef = useRef(0);
+  const playbackSpeedRef = useRef<PlaybackSpeed>(1);
+  const autoSavedRunKeyRef = useRef<string | null>(null);
+  const activeScenarioRef = useRef<{
+    config: ScenarioPlaybackConfig | null;
+    key: string;
+    isSavedReplay: boolean;
+  }>({ config: null, key: "", isSavedReplay: false });
+
+  useEffect(() => {
+    playbackSpeedRef.current = playbackSpeed;
+  }, [playbackSpeed]);
+
+  useEffect(() => {
+    simProgressRef.current = simProgress;
+  }, [simProgress]);
 
   const parsedInitialSoc = Math.min(100, Math.max(5, Number(initialSocStr) || 31));
   const stage = recoveryPlanApplied ? 4 : scenarioOutage ? 3 : scenarioLoaded ? 2 : 1;
@@ -229,50 +227,107 @@ export function ResilienceLabPage() {
   const stopAnimation = () => {
     simPlayingRef.current = false;
     setSimPlaying(false);
-    if (simTimerRef.current != null) {
-      window.clearInterval(simTimerRef.current);
-      simTimerRef.current = null;
+    if (rafIdRef.current != null && typeof window !== "undefined") {
+      window.cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
     }
+    lastFrameMsRef.current = null;
+  };
+
+  const handleChangeSpeed = (nextSpeed: PlaybackSpeed) => {
+    playbackSpeedRef.current = nextSpeed;
+    setPlaybackSpeed(nextSpeed);
   };
 
   const startAnimation = () => {
     if (simProgress >= 1) setSimProgress(0);
+    lastFrameMsRef.current = null;
     simPlayingRef.current = true;
     setSimPlaying(true);
+  };
+
+  const handleReplayFromStart = () => {
+    setSimProgress(0);
+    lastFrameMsRef.current = null;
+    simPlayingRef.current = true;
+    setSimPlaying(true);
+  };
+
+  const handleStepProgress = (delta: number) => {
+    stopAnimation();
+    setSimProgress((prev) => Math.max(0, Math.min(1, Number((prev + delta).toFixed(4)))));
+  };
+
+  const handleScrubProgress = (next: number) => {
+    stopAnimation();
+    setSimProgress(Math.max(0, Math.min(1, Number.isFinite(next) ? next : 0)));
   };
 
   useEffect(() => {
     simPlayingRef.current = simPlaying;
     if (!simPlaying) {
-      if (simTimerRef.current != null) {
-        window.clearInterval(simTimerRef.current);
-        simTimerRef.current = null;
+      if (rafIdRef.current != null) {
+        window.cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
       }
+      lastFrameMsRef.current = null;
       return;
     }
-    simTimerRef.current = window.setInterval(() => {
+
+    const BASE_DURATION_SEC = 16; // Consistent wall-clock timing across refresh rates at 1x speed
+    const step = (timestampMs: number) => {
       if (!simPlayingRef.current) return;
-      setSimProgress((prev) => {
-        if (!simPlayingRef.current) return prev;
-        if (prev >= 1) {
-          simPlayingRef.current = false;
-          setSimPlaying(false);
-          return 1;
-        }
-        return Math.min(1, Number((prev + 0.012).toFixed(4)));
-      });
-    }, 90);
-    return () => {
-      if (simTimerRef.current != null) {
-        window.clearInterval(simTimerRef.current);
-        simTimerRef.current = null;
+      if (lastFrameMsRef.current == null) {
+        lastFrameMsRef.current = timestampMs;
       }
+      const dtSec = Math.min(0.1, Math.max(0, (timestampMs - lastFrameMsRef.current) / 1000));
+      lastFrameMsRef.current = timestampMs;
+
+      const next = Math.min(
+        1,
+        simProgressRef.current + (dtSec * playbackSpeedRef.current) / BASE_DURATION_SEC
+      );
+      simProgressRef.current = next;
+      setSimProgress(next);
+
+      if (next >= 1) {
+        simPlayingRef.current = false;
+        setSimPlaying(false);
+        rafIdRef.current = null;
+        const cur = activeScenarioRef.current;
+        if (cur.config && !cur.isSavedReplay && autoSavedRunKeyRef.current !== cur.key) {
+          autoSavedRunKeyRef.current = cur.key;
+          const snap = buildSavedRunSnapshot(cur.config);
+          if (snap) {
+            setSavedRuns((prevRuns) => {
+              const nextRuns = [snap, ...prevRuns].slice(0, 8);
+              persistSavedRunsToStorage(nextRuns);
+              return nextRuns;
+            });
+            setSelectedSavedRunId(snap.runId);
+          }
+        }
+        return;
+      }
+      rafIdRef.current = window.requestAnimationFrame(step);
+    };
+
+    rafIdRef.current = window.requestAnimationFrame(step);
+
+    return () => {
+      if (rafIdRef.current != null) {
+        window.cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+      lastFrameMsRef.current = null;
     };
   }, [simPlaying]);
 
   const handleResetPlayback = () => {
     stopAnimation();
     setSimProgress(0);
+    setFollowVehicle(false);
+    setFollowInterrupted(false);
   };
 
   const handleLoadNagpurScenario = async (mlModeOverride?: boolean) => {
@@ -290,6 +345,10 @@ export function ResilienceLabPage() {
     const activeMl = mlModeOverride ?? useMlModel;
     stopAnimation();
     setSimProgress(0);
+    setActiveSavedRun(null);
+    setPreviousRouteSnapshot(null);
+    setSelectedEventId(null);
+    autoSavedRunKeyRef.current = null;
     setScenarioLoading(true);
     setScenarioError(null);
     setScenarioOutage(null);
@@ -399,10 +458,16 @@ export function ResilienceLabPage() {
 
       let detourCoords: [number, number][] =
         topEval?.geometry?.coordinates ?? matchingPlan?.route?.geometry?.coordinates ?? [];
-      let totalDistanceKm = topEval?.distance_km ?? matchingPlan?.route?.distance_km ?? 16.7;
-      let totalDurationMin = topEval?.duration_min ?? matchingPlan?.route?.duration_min ?? 31.3;
-      let extraDetourKm = topEval?.extra_detour_km ?? 0;
-      let extraDetourMin = topEval?.extra_detour_min ?? 0;
+      let totalDistanceKm = toFiniteNumber(
+        topEval?.distance_km ?? matchingPlan?.route?.distance_km,
+        16.7
+      );
+      let totalDurationMin = toFiniteNumber(
+        topEval?.duration_min ?? matchingPlan?.route?.duration_min,
+        31.3
+      );
+      let extraDetourKm = toFiniteNumber(topEval?.extra_detour_km, 0);
+      let extraDetourMin = toFiniteNumber(topEval?.extra_detour_min, 0);
 
       if (primaryStationMeta) {
         try {
@@ -422,19 +487,19 @@ export function ResilienceLabPage() {
           });
           if (det?.detour_geometry?.coordinates?.length >= 2) {
             detourCoords = det.detour_geometry.coordinates;
-            totalDistanceKm = det.detour_total_distance_km;
-            totalDurationMin = det.detour_total_duration_min;
-            extraDetourKm = det.extra_distance_km;
-            extraDetourMin = det.extra_duration_min;
+            totalDistanceKm = toFiniteNumber(det.detour_total_distance_km, totalDistanceKm);
+            totalDurationMin = toFiniteNumber(det.detour_total_duration_min, totalDurationMin);
+            extraDetourKm = toFiniteNumber(det.extra_distance_km, extraDetourKm);
+            extraDetourMin = toFiniteNumber(det.extra_duration_min, extraDetourMin);
           }
         } catch {
           // Retain evaluated base route if detour request fails
         }
       }
 
-      let expectedKwh = topEval?.estimated_energy_kwh ?? 3.5;
-      let conservativeKwh = topEval?.conservative_energy_kwh ?? expectedKwh;
-      let energyMarginKwh = topEval?.energy_margin_kwh ?? 0;
+      let expectedKwh = toFiniteNumber(topEval?.estimated_energy_kwh, 3.5);
+      let conservativeKwh = toFiniteNumber(topEval?.conservative_energy_kwh, expectedKwh);
+      let energyMarginKwh = toFiniteNumber(topEval?.energy_margin_kwh, 0);
       let predictionSource =
         topEval?.prediction_source ?? planRes.energy_source ?? "mathematical_fallback";
       let predictionModel: string | null = topEval?.prediction_model ?? null;
@@ -446,23 +511,26 @@ export function ResilienceLabPage() {
             distance_km: totalDistanceKm,
             duration_min: totalDurationMin,
           });
-          expectedKwh = mlPred.predicted_energy_kwh;
-          conservativeKwh = mlPred.conservative_energy_kwh;
-          energyMarginKwh = mlPred.energy_margin_kwh;
-          predictionSource = mlPred.prediction_source;
-          predictionModel = mlPred.model;
+          expectedKwh = toFiniteNumber(mlPred?.predicted_energy_kwh, expectedKwh);
+          conservativeKwh = toFiniteNumber(mlPred?.conservative_energy_kwh, conservativeKwh);
+          energyMarginKwh = toFiniteNumber(mlPred?.energy_margin_kwh, energyMarginKwh);
+          predictionSource = mlPred?.prediction_source ?? predictionSource;
+          predictionModel = mlPred?.model ?? predictionModel;
         } catch {
           // Retain backend energy estimate
         }
       }
 
-      let chargeDurationMin =
+      let chargeDurationMin = toFiniteNumber(
         topEval?.estimated_charge_duration_min ??
-        matchingPlan?.charging?.primary_station?.estimated_charge_duration_min ??
-        0;
+          matchingPlan?.charging?.primary_station?.estimated_charge_duration_min,
+        0
+      );
       const effectiveCap = 24.0 * 0.9;
-      let energyDeliveredKwh = Number(Math.max(2, (0.6 - vSoc.value / 100) * effectiveCap).toFixed(2));
-      const arrivalNoChargePct = topEval?.arrival_soc_without_charge_pct ?? 5.9;
+      let energyDeliveredKwh = Number(
+        Math.max(2, (0.6 - vSoc.value / 100) * effectiveCap).toFixed(2)
+      );
+      const arrivalNoChargePct = toFiniteNumber(topEval?.arrival_soc_without_charge_pct, 5.9);
 
       if (primaryStationMeta && arrivalNoChargePct < 15) {
         try {
@@ -474,8 +542,12 @@ export function ResilienceLabPage() {
             charging_efficiency: 0.9,
           });
           if (est?.estimated_charging_time_minutes != null) {
-            chargeDurationMin = Number(est.estimated_charging_time_minutes.toFixed(1));
-            energyDeliveredKwh = Number(est.battery_energy_needed_kwh.toFixed(2));
+            chargeDurationMin = Number(
+              toFiniteNumber(est.estimated_charging_time_minutes, chargeDurationMin).toFixed(1)
+            );
+            energyDeliveredKwh = Number(
+              toFiniteNumber(est.battery_energy_needed_kwh, energyDeliveredKwh).toFixed(2)
+            );
           }
         } catch {
           // Retain existing charge duration
@@ -491,18 +563,18 @@ export function ResilienceLabPage() {
           : arrivalNoChargePct;
 
       const baseline: NagpurScenarioMetrics = {
-        distanceKm: Number(totalDistanceKm.toFixed(2)),
-        durationMin: Number(totalDurationMin.toFixed(1)),
-        extraDetourKm: Number(extraDetourKm.toFixed(2)),
-        extraDetourMin: Number(extraDetourMin.toFixed(1)),
-        expectedEnergyKwh: Number(expectedKwh.toFixed(2)),
-        conservativeEnergyKwh: Number(conservativeKwh.toFixed(2)),
-        energyMarginKwh: Number(energyMarginKwh.toFixed(2)),
+        distanceKm: Number(toFiniteNumber(totalDistanceKm, 16.7).toFixed(2)),
+        durationMin: Number(toFiniteNumber(totalDurationMin, 31.3).toFixed(1)),
+        extraDetourKm: Number(toFiniteNumber(extraDetourKm, 0).toFixed(2)),
+        extraDetourMin: Number(toFiniteNumber(extraDetourMin, 0).toFixed(1)),
+        expectedEnergyKwh: Number(toFiniteNumber(expectedKwh, 3.5).toFixed(2)),
+        conservativeEnergyKwh: Number(toFiniteNumber(conservativeKwh, expectedKwh).toFixed(2)),
+        energyMarginKwh: Number(toFiniteNumber(energyMarginKwh, 0).toFixed(2)),
         predictionSource,
         predictionModel,
-        arrivalSocWithoutChargePct: Number(arrivalNoChargePct.toFixed(1)),
-        chargeDurationMin: Number(chargeDurationMin.toFixed(1)),
-        energyDeliveredKwh: Number(energyDeliveredKwh.toFixed(2)),
+        arrivalSocWithoutChargePct: Number(toFiniteNumber(arrivalNoChargePct, 5.9).toFixed(1)),
+        chargeDurationMin: Number(toFiniteNumber(chargeDurationMin, 0).toFixed(1)),
+        energyDeliveredKwh: Number(toFiniteNumber(energyDeliveredKwh, 0).toFixed(2)),
         postChargeSocPct,
         stationId: primaryId,
         stationName: cleanStationDisplayName(primaryStationMeta, primaryId),
@@ -542,6 +614,17 @@ export function ResilienceLabPage() {
 
     stopAnimation();
     setSimProgress(0);
+    setActiveSavedRun(null);
+    setSelectedEventId(null);
+    autoSavedRunKeyRef.current = null;
+    if (baselinePlan?.routeCoords?.length >= 2) {
+      setPreviousRouteSnapshot({
+        id: "original",
+        label: "Original Plan",
+        coords: baselinePlan.routeCoords,
+        color: "#08776D",
+      });
+    }
     setScenarioOutageLoading(true);
     setScenarioError(null);
 
@@ -562,9 +645,21 @@ export function ResilienceLabPage() {
           },
           payload_kg: 620,
           deadline_min: 95,
+          distance_km: baselinePlan.distanceKm,
+          duration_min: baselinePlan.durationMin,
+          route_geometry: {
+            type: "LineString",
+            coordinates: baselinePlan.routeCoords,
+          },
           primary_station_id: baselinePlan.stationId,
           backup_station_ids: baselinePlan.backupIds,
           estimated_energy_kwh: baselinePlan.expectedEnergyKwh,
+          conservative_energy_kwh: baselinePlan.conservativeEnergyKwh,
+          energy_margin_kwh: baselinePlan.energyMarginKwh,
+          extra_detour_km: baselinePlan.extraDetourKm,
+          extra_detour_min: baselinePlan.extraDetourMin,
+          prediction_source: baselinePlan.predictionSource,
+          prediction_model: baselinePlan.predictionModel,
           resilience_score: baselinePlan.resilienceScore,
           needs_mandatory_charging: true,
           needs_preventive_charging: false,
@@ -614,21 +709,26 @@ export function ResilienceLabPage() {
       );
 
       const firstAffected = simRes.affected_assignments?.[0];
-      const replanAssignment = replanRes.replanned_assignments?.[0]?.assignment ?? null;
+      const replanEntry = replanRes.replanned_assignments?.[0] ?? null;
+      const replanAssignment = replanEntry?.assignment ?? null;
+      const wasReplanned = replanEntry?.was_replanned !== false;
       const unresolvedItem = replanRes.unresolved_assignments?.[0] ?? null;
 
       let recoveryMetrics: NagpurScenarioMetrics | null = null;
       if (replanAssignment && !unresolvedItem) {
-        const backupId = replanAssignment.primary_station_id ?? firstAffected?.recommended_backup_id;
+        const backupId = replanAssignment.primary_station_id ?? firstAffected?.recommended_backup_id ?? null;
         const backupObj = nagpurChargers.find((c) => c.id === backupId) ?? null;
 
-        let recCoords: [number, number][] = replanAssignment.route_geometry?.coordinates ?? [];
-        let recDistKm = replanAssignment.distance_km;
-        let recDurMin = replanAssignment.duration_min;
-        let recExtraKm = replanAssignment.extra_detour_km ?? 0;
-        let recExtraMin = replanAssignment.extra_detour_min ?? 0;
+        let recCoords: [number, number][] =
+          replanAssignment.route_geometry?.coordinates?.length >= 2
+            ? replanAssignment.route_geometry.coordinates
+            : baselinePlan.routeCoords;
+        let recDistKm = toFiniteNumber(replanAssignment.distance_km, baselinePlan.distanceKm);
+        let recDurMin = toFiniteNumber(replanAssignment.duration_min, baselinePlan.durationMin);
+        let recExtraKm = toFiniteNumber(replanAssignment.extra_detour_km, baselinePlan.extraDetourKm);
+        let recExtraMin = toFiniteNumber(replanAssignment.extra_detour_min, baselinePlan.extraDetourMin);
 
-        if (backupObj) {
+        if (backupObj && (wasReplanned || recCoords.length < 2)) {
           try {
             const det = await calculateDetour({
               origin: { lat: SITABULDI_HUB.lat, lon: SITABULDI_HUB.lon, address: SITABULDI_HUB.label },
@@ -643,21 +743,30 @@ export function ResilienceLabPage() {
             });
             if (det?.detour_geometry?.coordinates?.length >= 2) {
               recCoords = det.detour_geometry.coordinates;
-              recDistKm = det.detour_total_distance_km;
-              recDurMin = det.detour_total_duration_min;
-              recExtraKm = det.extra_distance_km;
-              recExtraMin = det.extra_duration_min;
+              recDistKm = toFiniteNumber(det.detour_total_distance_km, recDistKm);
+              recDurMin = toFiniteNumber(det.detour_total_duration_min, recDurMin);
+              recExtraKm = toFiniteNumber(det.extra_distance_km, recExtraKm);
+              recExtraMin = toFiniteNumber(det.extra_duration_min, recExtraMin);
             }
           } catch {
             // Keep existing coordinates
           }
         }
 
-        let recExpectedKwh = replanAssignment.estimated_energy_kwh;
-        let recConservativeKwh = replanAssignment.conservative_energy_kwh ?? recExpectedKwh;
-        let recMarginKwh = replanAssignment.energy_margin_kwh ?? 0;
-        let recPredSource = replanAssignment.prediction_source ?? replanRes.energy_source;
-        let recPredModel = replanAssignment.prediction_model ?? null;
+        let recExpectedKwh = toFiniteNumber(
+          replanAssignment.estimated_energy_kwh,
+          baselinePlan.expectedEnergyKwh
+        );
+        let recConservativeKwh = toFiniteNumber(
+          replanAssignment.conservative_energy_kwh,
+          recExpectedKwh
+        );
+        let recMarginKwh = toFiniteNumber(
+          replanAssignment.energy_margin_kwh,
+          baselinePlan.energyMarginKwh
+        );
+        let recPredSource = replanAssignment.prediction_source ?? replanRes.energy_source ?? baselinePlan.predictionSource;
+        let recPredModel = replanAssignment.prediction_model ?? baselinePlan.predictionModel;
 
         if (useMlModel) {
           try {
@@ -666,18 +775,21 @@ export function ResilienceLabPage() {
               distance_km: recDistKm,
               duration_min: recDurMin,
             });
-            recExpectedKwh = mlPred.predicted_energy_kwh;
-            recConservativeKwh = mlPred.conservative_energy_kwh;
-            recMarginKwh = mlPred.energy_margin_kwh;
-            recPredSource = mlPred.prediction_source;
-            recPredModel = mlPred.model;
+            recExpectedKwh = toFiniteNumber(mlPred?.predicted_energy_kwh, recExpectedKwh);
+            recConservativeKwh = toFiniteNumber(mlPred?.conservative_energy_kwh, recConservativeKwh);
+            recMarginKwh = toFiniteNumber(mlPred?.energy_margin_kwh, recMarginKwh);
+            recPredSource = mlPred?.prediction_source ?? recPredSource;
+            recPredModel = mlPred?.model ?? recPredModel;
           } catch {
             // Retain replan energy values
           }
         }
 
-        let recChargeMin = replanAssignment.estimated_charge_duration_min ?? baselinePlan.chargeDurationMin;
-        let recDeliveredKwh = baselinePlan.energyDeliveredKwh;
+        let recChargeMin = toFiniteNumber(
+          replanAssignment.estimated_charge_duration_min,
+          baselinePlan.chargeDurationMin
+        );
+        let recDeliveredKwh = toFiniteNumber(baselinePlan.energyDeliveredKwh, 0);
         const effectiveCap = 24.0 * 0.9;
         if (backupObj && baselinePlan.energyDeliveredKwh > 0) {
           try {
@@ -689,14 +801,22 @@ export function ResilienceLabPage() {
               charging_efficiency: 0.9,
             });
             if (est?.estimated_charging_time_minutes != null) {
-              recChargeMin = Number(est.estimated_charging_time_minutes.toFixed(1));
-              recDeliveredKwh = Number(est.battery_energy_needed_kwh.toFixed(2));
+              recChargeMin = Number(
+                toFiniteNumber(est.estimated_charging_time_minutes, recChargeMin).toFixed(1)
+              );
+              recDeliveredKwh = Number(
+                toFiniteNumber(est.battery_energy_needed_kwh, recDeliveredKwh).toFixed(2)
+              );
             }
           } catch {
             // Keep existing duration
           }
         }
 
+        const recArrivalNoChargePct = toFiniteNumber(
+          replanAssignment.predicted_arrival_soc_pct,
+          baselinePlan.arrivalSocWithoutChargePct
+        );
         const recPostSoc = computeEndSocAfterDelivery(
           parsedInitialSoc,
           recDeliveredKwh,
@@ -705,27 +825,30 @@ export function ResilienceLabPage() {
         );
 
         recoveryMetrics = {
-          distanceKm: Number(recDistKm.toFixed(2)),
-          durationMin: Number(recDurMin.toFixed(1)),
-          extraDetourKm: Number(recExtraKm.toFixed(2)),
-          extraDetourMin: Number(recExtraMin.toFixed(1)),
-          expectedEnergyKwh: Number(recExpectedKwh.toFixed(2)),
-          conservativeEnergyKwh: Number(recConservativeKwh.toFixed(2)),
-          energyMarginKwh: Number(recMarginKwh.toFixed(2)),
+          distanceKm: Number(toFiniteNumber(recDistKm, baselinePlan.distanceKm).toFixed(2)),
+          durationMin: Number(toFiniteNumber(recDurMin, baselinePlan.durationMin).toFixed(1)),
+          extraDetourKm: Number(toFiniteNumber(recExtraKm, baselinePlan.extraDetourKm).toFixed(2)),
+          extraDetourMin: Number(toFiniteNumber(recExtraMin, baselinePlan.extraDetourMin).toFixed(1)),
+          expectedEnergyKwh: Number(toFiniteNumber(recExpectedKwh, baselinePlan.expectedEnergyKwh).toFixed(2)),
+          conservativeEnergyKwh: Number(toFiniteNumber(recConservativeKwh, recExpectedKwh).toFixed(2)),
+          energyMarginKwh: Number(toFiniteNumber(recMarginKwh, 0).toFixed(2)),
           predictionSource: recPredSource,
           predictionModel: recPredModel,
-          arrivalSocWithoutChargePct: Number(replanAssignment.predicted_arrival_soc_pct.toFixed(1)),
-          chargeDurationMin: Number(recChargeMin.toFixed(1)),
-          energyDeliveredKwh: Number(recDeliveredKwh.toFixed(2)),
+          arrivalSocWithoutChargePct: Number(recArrivalNoChargePct.toFixed(1)),
+          chargeDurationMin: Number(toFiniteNumber(recChargeMin, 0).toFixed(1)),
+          energyDeliveredKwh: Number(toFiniteNumber(recDeliveredKwh, 0).toFixed(2)),
           postChargeSocPct: recPostSoc,
           stationId: backupId ?? null,
           stationName: cleanStationDisplayName(backupObj, backupId),
           backupIds: replanAssignment.backup_station_ids ?? [],
           routeCoords: recCoords,
-          directRouteCoords: replanAssignment.route_geometry?.coordinates ?? recCoords,
+          directRouteCoords:
+            replanAssignment.route_geometry?.coordinates?.length >= 2
+              ? replanAssignment.route_geometry.coordinates
+              : recCoords,
           deliveryRisk:
             recPostSoc >= 10 ? "Mitigated via Backup Stop" : "Elevated — Monitor Reserve",
-          resilienceScore: replanAssignment.resilience_score ?? 0,
+          resilienceScore: toFiniteNumber(replanAssignment.resilience_score, baselinePlan.resilienceScore),
         };
       }
 
@@ -864,119 +987,189 @@ export function ResilienceLabPage() {
     ];
   }, [scenarioLoaded, baselinePlan]);
 
-  // Smooth Animated Vehicle Marker + Consistent Battery SOC Updates
-  const simulatedPosition = useMemo(() => {
+  const activeScenarioConfig: ScenarioPlaybackConfig | null = useMemo(() => {
     if (!scenarioLoaded || !baselinePlan) return null;
-    if (!simPlaying && simProgress === 0) return null;
-    const pt = interpolatePolyline(activeRouteCoords, simProgress);
-    if (!pt) return null;
+    const isRecovery = comparisonTab === "recovery" && Boolean(scenarioOutage?.recoveryMetrics);
+    const isDisrupted = comparisonTab === "disrupted" && Boolean(scenarioOutage);
+    const metrics =
+      isRecovery && scenarioOutage?.recoveryMetrics ? scenarioOutage.recoveryMetrics : baselinePlan;
 
-    const activeMetrics =
-      comparisonTab === "recovery" && scenarioOutage?.recoveryMetrics
-        ? scenarioOutage.recoveryMetrics
-        : baselinePlan;
+    const cleanCoords = sanitizeRouteCoords(
+      isDisrupted ? baselinePlan.directRouteCoords : metrics.routeCoords
+    );
+    if (cleanCoords.length < 2) return null;
 
-    const effectiveCap = 24.0 * 0.9;
-    const activeStation = nagpurChargers.find((c) => c.id === activeMetrics.stationId);
-    const chargeStopProg =
-      comparisonTab !== "disrupted" && activeStation && activeMetrics.energyDeliveredKwh > 0
-        ? closestProgressOnRoute(activeRouteCoords, activeStation.location.lat, activeStation.location.lon)
-        : null;
-
-    let liveSocPct = parsedInitialSoc;
-    let statusLabel = "En route from Sitabuldi Depot (Simulated)";
-
-    if (comparisonTab === "disrupted" || chargeStopProg == null) {
-      const energyConsumed = activeMetrics.conservativeEnergyKwh * simProgress;
-      const kwhLeft = Math.max(0, (parsedInitialSoc / 100) * effectiveCap - energyConsumed);
-      liveSocPct = Number(((kwhLeft / effectiveCap) * 100).toFixed(1));
-      statusLabel =
-        liveSocPct < 10 ? "Simulated Reserve Breach (< 10% floor)" : "En route without charge (Simulated)";
-    } else {
-      const preChargeEnergy = activeMetrics.conservativeEnergyKwh * chargeStopProg;
-      const postChargeEnergy = activeMetrics.conservativeEnergyKwh * (1 - chargeStopProg);
-      const startKwh = (parsedInitialSoc / 100) * effectiveCap;
-      if (simProgress < chargeStopProg) {
-        const frac = simProgress / Math.max(chargeStopProg, 0.01);
-        const curKwh = Math.max(0, startKwh - preChargeEnergy * frac);
-        liveSocPct = Number(((curKwh / effectiveCap) * 100).toFixed(1));
-        statusLabel = `Approaching ${activeMetrics.stationName} (Simulated)`;
-      } else {
-        const afterFrac = (simProgress - chargeStopProg) / Math.max(1 - chargeStopProg, 0.01);
-        const boostFactor = Math.min(1, afterFrac / 0.15);
-        const drainAfterStop = postChargeEnergy * Math.max(0, (afterFrac - 0.15) / 0.85);
-        const curKwh = Math.min(
-          effectiveCap,
-          Math.max(0, startKwh - preChargeEnergy + activeMetrics.energyDeliveredKwh * boostFactor - drainAfterStop)
-        );
-        liveSocPct = Number(((curKwh / effectiveCap) * 100).toFixed(1));
-        statusLabel =
-          afterFrac < 0.15
-            ? `Simulating Fast Charge at ${activeMetrics.stationName}`
-            : `Continuing to MIHAN Logistics Park (Simulated)`;
-      }
-    }
+    const stationObj = nagpurChargers.find((c) => c.id === metrics.stationId) ?? null;
+    const failedObj = nagpurChargers.find((c) => c.id === selectedOutageStationId) ?? null;
 
     return {
-      lat: pt.lat,
-      lon: pt.lon,
-      vehicleId: "Tata Ace EV",
-      socPct: liveSocPct,
-      statusLabel,
+      vehicleId: "EV-07",
+      vehicleLabel: "Tata Ace EV",
+      routeCoords: cleanCoords,
+      reportedDistanceKm: isDisrupted
+        ? scenarioOutage?.disruptedDistanceKm ?? metrics.distanceKm
+        : metrics.distanceKm,
+      drivingDurationMin: isDisrupted
+        ? scenarioOutage?.disruptedDurationMin ?? metrics.durationMin
+        : metrics.durationMin,
+      chargeDurationMin: isDisrupted ? 0 : metrics.chargeDurationMin,
+      energyDeliveredKwh: isDisrupted ? 0 : metrics.energyDeliveredKwh,
+      conservativeEnergyKwh: isDisrupted
+        ? scenarioOutage?.disruptedConservativeKwh ?? metrics.conservativeEnergyKwh
+        : metrics.conservativeEnergyKwh,
+      initialSocPct: parsedInitialSoc,
+      effectiveCapacityKwh: 24.0 * 0.9,
+      reserveFloorPct: 10,
+      comparisonView: comparisonTab,
+      primaryStation:
+        !isDisrupted && stationObj
+          ? {
+              id: stationObj.id,
+              name: cleanStationDisplayName(stationObj, stationObj.id),
+              lat: stationObj.location.lat,
+              lon: stationObj.location.lon,
+            }
+          : null,
+      failedStation: failedObj
+        ? {
+            id: failedObj.id,
+            name: cleanStationDisplayName(failedObj, failedObj.id),
+            lat: failedObj.location.lat,
+            lon: failedObj.location.lon,
+          }
+        : null,
     };
   }, [
     scenarioLoaded,
     baselinePlan,
-    simPlaying,
-    simProgress,
-    activeRouteCoords,
     comparisonTab,
     scenarioOutage,
     nagpurChargers,
+    selectedOutageStationId,
     parsedInitialSoc,
   ]);
 
-  const scenarioVehicleList: DemoVehicle[] = useMemo(() => {
-    const liveSoc = simulatedPosition?.socPct ?? parsedInitialSoc;
-    return [
-      {
-        vehicle_id: "EV-07",
-        model: "Tata Ace EV",
-        driver: "Sanket Patil (Sim)",
-        driver_initials: "SP",
-        soc_pct: liveSoc,
-        soh_measured_pct: null,
-        soh_scenario_assumption_pct: 90,
-        battery_capacity_kwh: 24,
-        min_reserve_soc_pct: 10,
-        target_charge_soc_pct: 60,
-        max_payload_kg: 750,
-        consumption_kwh_per_km: 0.24,
-        max_dc_power_kw: 30,
-        max_ac_power_kw: 7.4,
-        supported_connectors: ["CCS2", "Type2"],
-        current_assignment: "Sitabuldi → MIHAN",
-        order_id: "#1024-NGP",
-        destination_label: "MIHAN",
-        eta_ist: "14:40",
-        energy_used_kwh: baselinePlan?.expectedEnergyKwh ?? 3.5,
-        risk: scenarioOutage || liveSoc <= 31 ? "Critical" : "Low",
-        status: "In Transit",
-        location: { lat: simulatedPosition?.lat ?? 21.132, lon: simulatedPosition?.lon ?? 79.076 },
-        depot_name: SITABULDI_HUB.label,
-      },
-    ];
-  }, [scenarioOutage, simulatedPosition, baselinePlan, parsedInitialSoc]);
+  const replayFrame = useMemo(() => {
+    if (activeSavedRun) {
+      return computeSavedRunFrameAtProgress(activeSavedRun, simProgress, "Tata Ace EV", 180);
+    }
+    if (!scenarioLoaded || !activeScenarioConfig) return null;
+    return computeScenarioFrameAtProgress(activeScenarioConfig, simProgress, 180);
+  }, [activeSavedRun, scenarioLoaded, activeScenarioConfig, simProgress]);
+
+  const activeEventMarkers = useMemo(() => {
+    if (activeSavedRun) return activeSavedRun.eventMarkers;
+    if (scenarioLoaded && activeScenarioConfig) {
+      return buildScenarioTimelineDetails(activeScenarioConfig).eventMarkers;
+    }
+    return [];
+  }, [activeSavedRun, scenarioLoaded, activeScenarioConfig]);
+
+  const ghostComparisonRoutes = useMemo(() => {
+    if (activeSavedRun) return [];
+    const list: GhostComparisonRoute[] = [];
+    if (previousRouteSnapshot && previousRouteSnapshot.id !== comparisonTab) {
+      list.push(previousRouteSnapshot);
+    }
+    if (comparisonTab !== "original" && baselinePlan && baselinePlan.routeCoords.length >= 2) {
+      if (!list.some((x) => x.id === "original")) {
+        list.push({
+          id: "original",
+          label: "Original Plan",
+          coords: baselinePlan.routeCoords,
+          color: "#08776D",
+        });
+      }
+    }
+    return list;
+  }, [activeSavedRun, previousRouteSnapshot, comparisonTab, baselinePlan]);
+
+  useEffect(() => {
+    activeScenarioRef.current = {
+      config: scenarioLoaded ? activeScenarioConfig : null,
+      key: activeScenarioConfig
+        ? `${comparisonTab}:${activeScenarioConfig.reportedDistanceKm}:${activeScenarioConfig.primaryStation?.id ?? "none"}:${selectedOutageStationId}:${parsedInitialSoc}`
+        : "",
+      isSavedReplay: Boolean(activeSavedRun),
+    };
+  }, [
+    scenarioLoaded,
+    activeScenarioConfig,
+    comparisonTab,
+    selectedOutageStationId,
+    parsedInitialSoc,
+    activeSavedRun,
+  ]);
+
+  const handleSaveRun = () => {
+    if (!activeScenarioConfig || activeSavedRun) return;
+    const snap = buildSavedRunSnapshot(activeScenarioConfig);
+    if (!snap) return;
+    setSavedRuns((prev) => {
+      const next = [snap, ...prev].slice(0, 8);
+      persistSavedRunsToStorage(next);
+      return next;
+    });
+    setSelectedSavedRunId(snap.runId);
+  };
+
+  const handleReplaySavedRun = (runId: string) => {
+    const found = savedRuns.find((r) => r.runId === runId);
+    if (!found) return;
+    stopAnimation();
+    setSelectedEventId(null);
+    setActiveSavedRun(found);
+    setSimProgress(0);
+    setMapFitSeq((s) => s + 1);
+    lastFrameMsRef.current = null;
+    simPlayingRef.current = true;
+    setSimPlaying(true);
+  };
+
+  const handleExitSavedReplay = () => {
+    stopAnimation();
+    setActiveSavedRun(null);
+    setSelectedEventId(null);
+    setSimProgress(0);
+  };
+
+  const handleSwitchComparisonTab = (nextTab: ComparisonView) => {
+    if (baselinePlan && activeRouteCoords.length >= 2 && nextTab !== comparisonTab) {
+      setPreviousRouteSnapshot({
+        id: comparisonTab,
+        label:
+          comparisonTab === "original"
+            ? "Original Plan"
+            : comparisonTab === "disrupted"
+            ? "After Outage"
+            : "Recovery Plan",
+        coords: activeRouteCoords,
+        color: comparisonTab === "disrupted" ? "#B42318" : "#475569",
+      });
+    }
+    stopAnimation();
+    setActiveSavedRun(null);
+    setSelectedEventId(null);
+    setSimProgress(0);
+    setComparisonTab(nextTab);
+  };
+
+  const simulatedPosition = replayFrame?.position ?? null;
 
   const fitBoundsPoints = useMemo(() => {
-    if (!scenarioLoaded) return undefined;
+    const coordsToFit = activeSavedRun
+      ? activeSavedRun.routeCoords
+      : scenarioLoaded
+      ? activeRouteCoords
+      : null;
+    if (!coordsToFit) return undefined;
     const pts: [number, number][] = [
       [SITABULDI_HUB.lat, SITABULDI_HUB.lon],
       [MIHAN_DESTINATION.lat, MIHAN_DESTINATION.lon],
     ];
-    activeRouteCoords.forEach(([lon, lat]) => pts.push([lat, lon]));
+    coordsToFit.forEach(([lon, lat]) => pts.push([lat, lon]));
     return pts;
-  }, [scenarioLoaded, activeRouteCoords]);
+  }, [activeSavedRun, scenarioLoaded, activeRouteCoords]);
 
   const selectableCorridorStations = useMemo(() => {
     const list = nagpurChargers.length
@@ -1001,7 +1194,7 @@ export function ResilienceLabPage() {
 
     const rec = scenarioOutage?.recoveryMetrics;
     const outageRan = Boolean(scenarioOutage);
-    const srcLabel = baselinePlan.predictionSource === "trained_ml_model" ? "ML Proxy" : "Physics";
+    const srcLabel = isTrainedMlSource(baselinePlan.predictionSource) ? "ML" : "Physics";
 
     return [
       [
@@ -1053,60 +1246,63 @@ export function ResilienceLabPage() {
 
   return (
     <div className="space-y-4">
-      {/* Header + Segmented Mode Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[28px] font-semibold leading-[36px] text-[var(--text-primary)]">
-            Resilience Lab
-          </h1>
-          <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
-            Controlled Continuity recovery comparison (wait &amp; charge vs hub transfer) and
-            backend corridor outage simulation
-          </p>
-        </div>
+      {labMode === "corridor" && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-[28px] font-semibold leading-[36px] tracking-[-0.02em] text-[var(--text-primary)]">
+              Resilience Lab
+            </h1>
+            <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
+              Corridor charger outage simulation and live backup route recovery
+            </p>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-1">
             <button
               type="button"
               onClick={() => setLabMode("continuity")}
-              className={`rounded-[6px] px-3 py-1.5 text-[12px] font-semibold transition-colors ${
-                labMode === "continuity"
-                  ? "bg-[var(--brand-action)] text-white"
-                  : "text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)]"
-              }`}
+              className="rounded-[6px] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)]"
             >
               EVora Continuity (CS-12)
             </button>
             <button
               type="button"
               onClick={() => setLabMode("corridor")}
-              className={`rounded-[6px] px-3 py-1.5 text-[12px] font-semibold transition-colors ${
-                labMode === "corridor"
-                  ? "bg-[var(--brand-action)] text-white"
-                  : "text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)]"
-              }`}
+              className="rounded-[6px] bg-[var(--brand-action)] px-3 py-1.5 text-[12px] font-semibold text-white"
             >
               Backend Corridor Lab
             </button>
           </div>
         </div>
-      </div>
+      )}
 
       {labMode === "continuity" ? (
-        <ContinuityPanel
-          continuityState={continuityState}
-          evaluation={continuityEvaluation}
-          cs12IncidentReported={cs12Reported}
-          onUpdateParam={updateContinuityParam}
-          onApprovePlan={approveContinuityPlan}
-          onGoToDriver={() => setRoleMode("driver")}
-          onResetScenario={() => {
-            handleResetPlayback();
-            setScenarioOutage(null);
-            resetAllScenarios();
-          }}
-        />
+        <div className="space-y-4">
+          <ContinuityPanel
+            continuityState={continuityState}
+            evaluation={continuityEvaluation}
+            cs12IncidentReported={cs12Reported}
+            vehicles={sharedVehicles}
+            chargers={sharedChargers}
+            onUpdateParam={updateContinuityParam}
+            onApprovePlan={approveContinuityPlan}
+            onGoToDriver={() => setRoleMode("driver")}
+            onResetScenario={() => {
+              handleResetPlayback();
+              setScenarioOutage(null);
+              resetAllScenarios();
+            }}
+          />
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setLabMode("corridor")}
+              className="text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--brand-action)] hover:underline"
+            >
+              Switch to Backend Corridor Outage Lab →
+            </button>
+          </div>
+        </div>
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-end gap-2">
@@ -1196,7 +1392,7 @@ export function ResilienceLabPage() {
         <div className="flex flex-wrap items-center gap-1.5">
           <ProvenanceBadge
             source={
-              baselinePlan?.predictionSource === "trained_ml_model"
+              isTrainedMlSource(baselinePlan?.predictionSource)
                 ? "Predicted — ML"
                 : "Predicted — Physics"
             }
@@ -1223,7 +1419,7 @@ export function ResilienceLabPage() {
               Recovery Plan Confirmed Locally:
             </span>
             <span className="text-[var(--text-secondary)]">
-              Updated route via {scenarioOutage?.recommendedBackupName ?? "backup station"} shared with Driver Console and Analytics.
+              Updated route via {scenarioOutage?.recommendedBackupName ?? "backup station"} shared with Driver Console and local schedule.
             </span>
           </div>
           <div className="flex gap-2">
@@ -1236,10 +1432,10 @@ export function ResilienceLabPage() {
             </button>
             <button
               type="button"
-              onClick={() => navigate("/analytics")}
+              onClick={() => navigate("/charging")}
               className="h-8 rounded-[6px] bg-[var(--brand-action)] px-2.5 text-[12px] font-semibold text-white"
             >
-              Inspect Analytics
+              View Charging Schedule
             </button>
           </div>
         </div>
@@ -1250,7 +1446,7 @@ export function ResilienceLabPage() {
         <div className="space-y-2.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3.5 lg:col-span-8">
           <div className="flex flex-wrap items-center justify-between gap-2">
             {/* Three Required Map States: Original Plan | After Outage | Recovery Plan */}
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
                   { id: "original", label: "Original Plan" },
@@ -1262,13 +1458,9 @@ export function ResilienceLabPage() {
                   key={t.id}
                   type="button"
                   disabled={t.id !== "original" && !scenarioOutage}
-                  onClick={() => {
-                    stopAnimation();
-                    setSimProgress(0);
-                    setComparisonTab(t.id);
-                  }}
-                  className={`h-8 rounded-[6px] border px-3 text-[12px] font-medium disabled:opacity-50 ${
-                    comparisonTab === t.id
+                  onClick={() => handleSwitchComparisonTab(t.id)}
+                  className={`min-h-[38px] rounded-[6px] border px-3 text-[12px] font-medium disabled:opacity-50 sm:min-h-[32px] ${
+                    !activeSavedRun && comparisonTab === t.id
                       ? "border-[var(--brand-action)] bg-[var(--brand-selected)] text-[var(--brand-action)]"
                       : "border-[var(--border-strong)] bg-white text-[var(--text-secondary)]"
                   }`}
@@ -1278,64 +1470,22 @@ export function ResilienceLabPage() {
               ))}
             </div>
 
-            {/* Playback Animation Controls */}
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={!scenarioLoaded || simPlaying}
-                onClick={startAnimation}
-                className="inline-flex h-8 items-center gap-1.5 rounded-[6px] bg-[var(--brand-action)] px-3 text-[12px] font-semibold text-white hover:bg-[var(--brand-hover)] disabled:opacity-50"
-              >
-                <Play className="h-3.5 w-3.5" /> Play Simulation
-              </button>
-              <button
-                type="button"
-                disabled={!simPlaying}
-                onClick={stopAnimation}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-[6px] border px-3 text-[12px] font-semibold ${
-                  simPlaying
-                    ? "border-[var(--status-warning)] bg-[var(--status-warning-surface)] text-[var(--status-warning-text)]"
-                    : "border-[var(--border-strong)] bg-white text-[var(--text-secondary)] opacity-50"
-                }`}
-              >
-                <Pause className="h-3.5 w-3.5" /> Pause
-              </button>
-              <button
-                type="button"
-                disabled={!scenarioLoaded}
-                onClick={handleResetPlayback}
-                className="inline-flex h-8 items-center gap-1 rounded-[6px] border border-[var(--border-strong)] bg-white px-2.5 text-[12px] font-semibold text-[var(--text-secondary)] disabled:opacity-50"
-              >
-                <RotateCcw className="h-3.5 w-3.5" /> Reset
-              </button>
+            {/* Compact Route Legend */}
+            <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-[var(--text-secondary)]">
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block h-2 w-3 rounded-sm bg-[#08776D]" /> Traveled
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block h-2 w-3 rounded-sm bg-[#7C3AED]" /> Charge / Reroute
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block h-2 w-3 rounded-sm bg-[#B42318]" /> Reserve Breach
+              </span>
             </div>
           </div>
 
-          {scenarioLoaded && baselinePlan && (
-            <div className="flex min-h-[38px] flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-3 py-2 text-[12px]">
-              <div className="flex min-w-0 items-center gap-2">
-                <BatteryCharging className="h-4 w-4 shrink-0 text-[var(--brand-action)]" />
-                <span className="shrink-0 font-semibold">
-                  Tata Ace EV · {Math.round(simProgress * 100)}% progress
-                </span>
-                <span className="truncate text-[var(--text-secondary)]">
-                  {simulatedPosition?.statusLabel ?? `Ready at Sitabuldi Hub (${parsedInitialSoc}% initial SOC)`}
-                </span>
-              </div>
-              <span className="rounded border border-[var(--border-subtle)] bg-white px-2 py-0.5 font-semibold tabular-nums text-[var(--brand-action)]">
-                Est. Battery: {simulatedPosition?.socPct ?? parsedInitialSoc}%
-              </span>
-            </div>
-          )}
-
           <NagpurMap
-            vehicles={
-              scenarioLoaded
-                ? simPlaying || simProgress > 0
-                  ? []
-                  : scenarioVehicleList
-                : []
-            }
+            vehicles={[]}
             chargers={mapChargers}
             selectedVehicleId="EV-07"
             highlightVehicleId={scenarioOutage ? "EV-07" : null}
@@ -1346,12 +1496,12 @@ export function ResilienceLabPage() {
             }
             stationLabelMode={scenarioLoaded ? "name" : "id"}
             depotLocation={
-              scenarioLoaded
+              scenarioLoaded || activeSavedRun
                 ? { lat: SITABULDI_HUB.lat, lon: SITABULDI_HUB.lon, label: SITABULDI_HUB.shortLabel }
                 : null
             }
             destinationLocation={
-              scenarioLoaded
+              scenarioLoaded || activeSavedRun
                 ? {
                     lat: MIHAN_DESTINATION.lat,
                     lon: MIHAN_DESTINATION.lon,
@@ -1360,28 +1510,108 @@ export function ResilienceLabPage() {
                 : null
             }
             simulatedVehiclePosition={simulatedPosition}
+            remainingRouteGeoJson={replayFrame?.remainingCoords}
+            traveledSegmentsGeoJson={replayFrame?.traveledSegments}
+            ghostComparisonRoutes={ghostComparisonRoutes}
+            showComparisonLayer={showComparisonLayer}
+            routeEventMarkers={activeEventMarkers}
+            selectedEventId={selectedEventId}
+            onSelectEvent={setSelectedEventId}
+            followVehicle={followVehicle}
+            onFollowVehicleInterrupted={() => {
+              setFollowVehicle(false);
+              setFollowInterrupted(true);
+            }}
             fitBoundsPoints={fitBoundsPoints}
             fitBoundsKey={`nagpur-demo-${mapFitSeq}`}
             onSelectStation={(id) => setInspectedStationId(id)}
-            primaryRouteGeoJson={comparisonTab === "disrupted" ? undefined : activeRouteCoords}
+            primaryRouteGeoJson={
+              activeSavedRun
+                ? activeSavedRun.routeCoords
+                : comparisonTab === "disrupted"
+                ? undefined
+                : activeRouteCoords
+            }
             disruptedRouteGeoJson={
-              comparisonTab === "disrupted" || (comparisonTab === "recovery" && scenarioOutage)
+              !activeSavedRun && (comparisonTab === "disrupted" || (comparisonTab === "recovery" && scenarioOutage))
                 ? disruptedRouteCoords
                 : undefined
+            }
+            routeIsEstimated={
+              activeSavedRun ? activeSavedRun.routeIsEstimated : routeSourceLabel !== "openrouteservice"
             }
             showAllVehicleRoutes={false}
             heightClassName="h-[385px]"
           />
 
+          <SimulationPlaybackBar
+            disabled={!scenarioLoaded && !activeSavedRun}
+            isPlaying={simPlaying}
+            progress={simProgress}
+            speed={playbackSpeed}
+            followVehicle={followVehicle}
+            followInterrupted={followInterrupted}
+            showComparisonLayer={showComparisonLayer}
+            hasPreviousComparison={ghostComparisonRoutes.length > 0}
+            vehicleLabel="Tata Ace EV (EV-07)"
+            socPct={replayFrame?.position.socPct ?? parsedInitialSoc}
+            distanceCoveredKm={replayFrame?.distanceCoveredKm ?? 0}
+            totalDistanceKm={
+              replayFrame?.totalDistanceKm ??
+              (activeSavedRun
+                ? activeSavedRun.totalDistanceKm
+                : comparisonTab === "recovery" && scenarioOutage?.recoveryMetrics
+                ? scenarioOutage.recoveryMetrics.distanceKm
+                : baselinePlan?.distanceKm ?? 0)
+            }
+            elapsedTimeMin={replayFrame?.elapsedTimeMin ?? 0}
+            totalDurationMin={
+              replayFrame?.totalDurationMin ??
+              (activeSavedRun
+                ? activeSavedRun.simulationDuration
+                : baselinePlan
+                ? baselinePlan.durationMin + baselinePlan.chargeDurationMin
+                : 0)
+            }
+            speedKmh={replayFrame?.position.speedKmh}
+            operationalStatus={
+              !scenarioLoaded && !activeSavedRun
+                ? "Ready"
+                : replayFrame?.operationalStatus ?? "Ready"
+            }
+            provenanceLabel={replayFrame?.position.provenance ?? "Simulated Replay"}
+            savedRuns={savedRuns}
+            selectedSavedRunId={selectedSavedRunId}
+            activeSavedRun={activeSavedRun}
+            onPlay={startAnimation}
+            onPause={stopAnimation}
+            onReplayFromStart={handleReplayFromStart}
+            onStepBack={() => handleStepProgress(-0.05)}
+            onStepForward={() => handleStepProgress(0.05)}
+            onScrub={handleScrubProgress}
+            onChangeSpeed={handleChangeSpeed}
+            onToggleFollow={() => {
+              setFollowVehicle((prev) => !prev);
+              setFollowInterrupted(false);
+            }}
+            onToggleComparisonLayer={() => setShowComparisonLayer((x) => !x)}
+            onSaveRun={handleSaveRun}
+            onSelectSavedRunId={setSelectedSavedRunId}
+            onReplaySavedRun={handleReplaySavedRun}
+            onExitSavedReplay={handleExitSavedReplay}
+          />
+
           <p className="text-[11px] text-[var(--text-secondary)]">
-            {!scenarioLoaded
+            {activeSavedRun
+              ? `Playing saved snapshot "${activeSavedRun.label}" (${activeSavedRun.totalDistanceKm} km, Est. Route). Active outage & custody states remain isolated.`
+              : !scenarioLoaded
               ? "Click \"Load Nagpur Demo Scenario\" to retrieve real Nagpur Open Charge Map listings, compatible stations, and predicted battery trajectory."
               : comparisonTab === "disrupted"
-              ? `Red dashed route: Direct trip without ${baselinePlan?.stationName ?? "primary station"} drops below the 10% safety floor.`
+              ? `Red route: Direct trip without ${baselinePlan?.stationName ?? "primary station"} drops below the 10% safety floor (Estimated Route).`
               : comparisonTab === "recovery" && scenarioOutage?.recoveryMetrics
-              ? `Teal route: Divert to backup ${scenarioOutage.recommendedBackupName} (${scenarioOutage.recoveryMetrics.distanceKm} km, estimated road routing).`
-              : `Teal route: Planned corridor via ${baselinePlan?.stationName} (${baselinePlan?.distanceKm} km, ${
-                  routeSourceLabel === "openrouteservice" ? "live routing" : "estimated road geometry"
+              ? `Backup diversion via ${scenarioOutage.recommendedBackupName} (${scenarioOutage.recoveryMetrics.distanceKm} km, Estimated Route).`
+              : `Planned corridor via ${baselinePlan?.stationName} (${baselinePlan?.distanceKm} km, ${
+                  routeSourceLabel === "openrouteservice" ? "live routing" : "Estimated Route"
                 }).`}
           </p>
         </div>
@@ -1538,14 +1768,14 @@ export function ResilienceLabPage() {
               type="button"
               disabled={scenarioOutageLoading || !scenarioLoaded}
               onClick={() => void handleSimulateNagpurOutage()}
-              className="h-9 w-full rounded-[6px] bg-[var(--brand-action)] text-[13px] font-medium text-white hover:bg-[var(--brand-hover)] disabled:opacity-50"
+              className="min-h-[44px] w-full rounded-[6px] bg-[var(--brand-action)] text-[13px] font-medium text-white transition-colors duration-150 hover:bg-[var(--brand-hover)] disabled:opacity-50 sm:min-h-[36px]"
             >
               {scenarioOutageLoading ? "Simulating Failure…" : "Simulate Outage"}
             </button>
             <button
               type="button"
               onClick={() => setShowScoringModal(true)}
-              className="h-8 w-full rounded-[6px] border border-[var(--border-subtle)] bg-white text-[12px] font-medium text-[var(--text-secondary)]"
+              className="min-h-[44px] w-full rounded-[6px] border border-[var(--border-subtle)] bg-white text-[12px] font-medium text-[var(--text-secondary)] sm:min-h-[34px]"
             >
               Resilience scoring method
             </button>
@@ -1554,8 +1784,8 @@ export function ResilienceLabPage() {
       </div>
 
       {/* Recovery Comparison & Confirmation */}
-      <div className="grid gap-4 lg:grid-cols-12">
-        <div className="space-y-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 lg:col-span-7">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-12">
+        <div className="min-w-0 space-y-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-[17px] font-semibold">Recovery Impact</h3>
@@ -1570,7 +1800,7 @@ export function ResilienceLabPage() {
             {baselinePlan && (
               <ProvenanceBadge
                 source={
-                  baselinePlan.predictionSource === "trained_ml_model"
+                  isTrainedMlSource(baselinePlan.predictionSource)
                     ? "Predicted — ML"
                     : "Predicted — Physics"
                 }
@@ -1604,7 +1834,7 @@ export function ResilienceLabPage() {
         </div>
 
         {/* Recovery Summary & Confirm Button (Disabled until valid recovery exists) */}
-        <div className="flex flex-col justify-between space-y-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 lg:col-span-5">
+        <div className="flex min-w-0 flex-col justify-between space-y-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 lg:col-span-5">
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <h3 className="text-[17px] font-semibold">Recovery Decision</h3>
@@ -1664,7 +1894,7 @@ export function ResilienceLabPage() {
       {/* Confirmation Modal */}
       {showReviewConfirmModal && scenarioOutage?.recoveryMetrics && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
+          className="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-900/45 p-4"
           onClick={() => setShowReviewConfirmModal(false)}
         >
           <div
@@ -1719,7 +1949,7 @@ export function ResilienceLabPage() {
       {/* Resilience Scoring Modal */}
       {showScoringModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
+          className="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-900/45 p-4"
           onClick={() => setShowScoringModal(false)}
         >
           <div

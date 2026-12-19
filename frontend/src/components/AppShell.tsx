@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   Activity,
@@ -34,8 +34,17 @@ const OPERATIONS_NAV = [
 ];
 
 const INTELLIGENCE_NAV = [
-  { label: "Resilience Lab", path: "/resilience", icon: FlaskConical },
-  { label: "Analytics", path: "/analytics", icon: Activity },
+  { label: "EVora Continuity", path: "/resilience?view=continuity", icon: ShieldCheck },
+  { label: "Resilience Lab", path: "/resilience?view=corridor", icon: FlaskConical },
+];
+
+const MANAGER_WORKSPACE_PAGES = [
+  { label: "Command Center", sub: "Nagpur fleet overview, map & operational alerts", path: "/" },
+  { label: "Fleet", sub: "Vehicle registry, battery intelligence & telemetry replay", path: "/fleet" },
+  { label: "Dispatch", sub: "Multi-stop planning, route comparison & assignment", path: "/dispatch" },
+  { label: "Charging", sub: "Corridor stations & multi-bay charging schedules", path: "/charging" },
+  { label: "EVora Continuity", sub: "CS-12 recovery comparison & chain-of-custody", path: "/resilience?view=continuity" },
+  { label: "Resilience Lab", sub: "Backend corridor charger outage simulation", path: "/resilience?view=corridor" },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -78,6 +87,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [orgPopoverOpen, setOrgPopoverOpen] = useState(false);
   const [paletteQuery, setPaletteQuery] = useState("");
 
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileNavOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileNavOpen]);
+
   const unreadCount = notifications.filter((n) => !n.read).length;
   const openIncidentCount = incidentState.reports.filter(
     (r) => r.status === "active" && (r.eventType === "failed" || r.eventType === "queue_delay")
@@ -86,6 +104,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const searchHits = useMemo(() => {
     const q = paletteQuery.trim().toLowerCase();
     const list: Array<{ kind: string; id: string; label: string; sub: string; onPick: () => void }> = [];
+    if (roleMode === "manager") {
+      for (const p of MANAGER_WORKSPACE_PAGES) {
+        if (!q || `${p.label} ${p.sub}`.toLowerCase().includes(q)) {
+          list.push({
+            kind: "Workspace",
+            id: p.path,
+            label: p.label,
+            sub: p.sub,
+            onPick: () => {
+              navigate(p.path);
+              setCommandPaletteOpen(false);
+            },
+          });
+        }
+      }
+    } else if (roleMode === "admin") {
+      const adminPages = [
+        { label: "Administrator Overview", sub: "Modeled Continuity outcomes & audit history", path: "/executive" },
+        { label: "Analytics", sub: "Energy footprint, recovery impact & ML evaluation", path: "/analytics" },
+      ];
+      for (const p of adminPages) {
+        if (!q || `${p.label} ${p.sub}`.toLowerCase().includes(q)) {
+          list.push({
+            kind: "Workspace",
+            id: p.path,
+            label: p.label,
+            sub: p.sub,
+            onPick: () => {
+              navigate(p.path);
+              setCommandPaletteOpen(false);
+            },
+          });
+        }
+      }
+    }
     for (const v of vehicles) {
       if (!q || `${v.vehicle_id} ${v.model} ${v.driver}`.toLowerCase().includes(q)) {
         list.push({
@@ -94,6 +147,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           label: `${v.vehicle_id} · ${v.model}`,
           sub: `${v.driver} · ${v.soc_pct}% SOC · ${v.current_assignment}`,
           onPick: () => {
+            if (roleMode === "admin") setRoleMode("manager");
             selectVehicle(v.vehicle_id);
             navigate("/fleet");
             setCommandPaletteOpen(false);
@@ -109,6 +163,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           label: `Order ${o.order_id} · ${o.destination.label}`,
           sub: `Vehicle ${o.assigned_vehicle_id ?? "Unassigned"} · ${o.plan_status}`,
           onPick: () => {
+            if (roleMode === "admin") setRoleMode("manager");
             selectOrder(o.order_id);
             navigate("/dispatch");
             setCommandPaletteOpen(false);
@@ -124,6 +179,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           label: c.name,
           sub: `${c.max_power_kw} kW max · ${c.operational_status}`,
           onPick: () => {
+            if (roleMode === "admin") setRoleMode("manager");
             setInspectedStationId(c.id);
             navigate("/charging");
             setCommandPaletteOpen(false);
@@ -132,38 +188,46 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       }
     }
     return list.slice(0, 12);
-  }, [paletteQuery, vehicles, orders, chargers, selectVehicle, selectOrder, setInspectedStationId, navigate, setCommandPaletteOpen]);
+  }, [paletteQuery, roleMode, setRoleMode, vehicles, orders, chargers, selectVehicle, selectOrder, setInspectedStationId, navigate, setCommandPaletteOpen]);
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-[var(--surface-application)] text-[var(--text-primary)]">
       {/* Mobile Sidebar Backdrop */}
       {mobileNavOpen && (
         <div
-          className="fixed inset-0 z-40 bg-slate-900/50 lg:hidden"
+          className="fixed inset-0 z-[90] bg-[#0f1f2b]/55 lg:hidden"
           onClick={() => setMobileNavOpen(false)}
         />
       )}
 
       {/* Left Navy Navigation Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex flex-col border-r border-[var(--navigation-border)] bg-[var(--surface-sidebar)] transition-all duration-150 lg:static ${
+        className={`fixed inset-y-0 left-0 z-[100] flex flex-col border-r border-[var(--navigation-border)] bg-[var(--surface-sidebar)] transition-all duration-150 lg:static lg:z-20 ${
           mobileNavOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
-        } ${sidebarCompact ? "w-[68px]" : "w-[240px]"}`}
+        } ${sidebarCompact ? "w-[68px]" : "w-[224px]"}`}
       >
         <div className="flex items-center justify-between px-3 pt-4 pb-3">
           <div className="flex items-center gap-2.5 overflow-hidden pl-1">
             <EvoraLogoMark className="h-7 w-7 shrink-0" />
             {!sidebarCompact && (
               <div className="flex flex-col leading-none">
-                <span className="text-[20px] font-bold tracking-[-0.02em] text-[#f2f6fa]">
+                <span className="text-[20px] font-bold tracking-[-0.03em] text-[#a9bdca]">
                   EVora
                 </span>
-                <span className="mt-0.5 text-[10px] font-normal text-[#a9bdca]/85">
-                  EV Mobility Intelligence
+                <span className="mt-0.5 text-[10px] font-normal text-[#a9bdca]">
+                  EV Fleet Intelligence
                 </span>
               </div>
             )}
           </div>
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(false)}
+            aria-label="Close navigation"
+            className="inline-flex h-8 w-8 items-center justify-center rounded text-[#a9bdca] hover:bg-[#192d3c] lg:hidden"
+          >
+            <X className="h-4 w-4" />
+          </button>
           <button
             type="button"
             onClick={() => setSidebarCompact((s) => !s)}
@@ -231,11 +295,46 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <NavLink
                   to="/executive"
                   onClick={() => setMobileNavOpen(false)}
-                  className="relative flex h-9 items-center gap-2.5 rounded-[6px] bg-[var(--navigation-selected)] px-2.5 text-[13px] font-semibold text-[#f2f6fa]"
+                  title="Administrator Overview"
+                  className={({ isActive }) =>
+                    `relative flex min-h-[44px] items-center gap-2.5 rounded-[6px] px-2.5 text-[13px] transition-colors duration-150 lg:min-h-[36px] ${
+                      isActive
+                        ? "bg-[var(--navigation-selected)] font-semibold text-[#f2f6fa]"
+                        : "font-medium text-[#a9bdca] hover:bg-[#192d3c] hover:text-[#f2f6fa]"
+                    }`
+                  }
                 >
-                  <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-[2px] bg-[var(--navigation-accent)]" />
-                  <ShieldCheck className="h-4 w-4 shrink-0" />
-                  {!sidebarCompact && <span className="truncate">Executive Overview</span>}
+                  {({ isActive }) => (
+                    <>
+                      {isActive && (
+                        <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-[2px] bg-[var(--navigation-accent)]" />
+                      )}
+                      <ShieldCheck className={`h-4 w-4 shrink-0 ${isActive ? "text-[var(--navigation-accent)]" : ""}`} />
+                      {!sidebarCompact && <span className="truncate">Administrator Overview</span>}
+                    </>
+                  )}
+                </NavLink>
+                <NavLink
+                  to="/analytics"
+                  onClick={() => setMobileNavOpen(false)}
+                  title="Analytics"
+                  className={({ isActive }) =>
+                    `relative flex min-h-[44px] items-center gap-2.5 rounded-[6px] px-2.5 text-[13px] transition-colors duration-150 lg:min-h-[36px] ${
+                      isActive
+                        ? "bg-[var(--navigation-selected)] font-semibold text-[#f2f6fa]"
+                        : "font-medium text-[#a9bdca] hover:bg-[#192d3c] hover:text-[#f2f6fa]"
+                    }`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      {isActive && (
+                        <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-[2px] bg-[var(--navigation-accent)]" />
+                      )}
+                      <Activity className={`h-4 w-4 shrink-0 ${isActive ? "text-[var(--navigation-accent)]" : ""}`} />
+                      {!sidebarCompact && <span className="truncate">Analytics</span>}
+                    </>
+                  )}
                 </NavLink>
                 <button
                   type="button"
@@ -244,7 +343,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     navigate("/");
                     setMobileNavOpen(false);
                   }}
-                  className="flex h-9 w-full items-center gap-2.5 rounded-[6px] px-2.5 text-left text-[13px] font-medium text-[#a9bdca] hover:bg-[#192d3c] hover:text-[#f2f6fa]"
+                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-[6px] px-2.5 text-left text-[13px] font-medium text-[#a9bdca] transition-colors duration-150 hover:bg-[#192d3c] hover:text-[#f2f6fa] lg:min-h-[36px]"
                 >
                   <LayoutGrid className="h-4 w-4 shrink-0" />
                   {!sidebarCompact && <span className="truncate">Fleet Operations</span>}
@@ -272,7 +371,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         to={item.path}
                         onClick={() => setMobileNavOpen(false)}
                         title={item.label}
-                        className={`relative flex h-9 items-center gap-2.5 rounded-[6px] px-2.5 text-[13px] transition-colors ${
+                        className={`relative flex min-h-[44px] items-center gap-2.5 rounded-[6px] px-2.5 text-[13px] transition-colors duration-150 lg:min-h-[36px] ${
                           isActive
                             ? "bg-[var(--navigation-selected)] font-semibold text-[#f2f6fa]"
                             : "font-medium text-[#a9bdca] hover:bg-[#192d3c] hover:text-[#f2f6fa]"
@@ -298,14 +397,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <div className="space-y-1">
                   {INTELLIGENCE_NAV.map((item) => {
                     const Icon = item.icon;
-                    const isActive = location.pathname.startsWith(item.path);
+                    const searchView = new URLSearchParams(location.search).get("view");
+                    const isContinuityRoute = item.path.includes("view=continuity");
+                    const isActive = isContinuityRoute
+                      ? location.pathname === "/resilience" && searchView !== "corridor"
+                      : location.pathname === "/resilience" && searchView === "corridor";
                     return (
                       <NavLink
                         key={item.path}
                         to={item.path}
                         onClick={() => setMobileNavOpen(false)}
                         title={item.label}
-                        className={`relative flex h-9 items-center gap-2.5 rounded-[6px] px-2.5 text-[13px] transition-colors ${
+                        className={`relative flex min-h-[44px] items-center gap-2.5 rounded-[6px] px-2.5 text-[13px] transition-colors duration-150 lg:min-h-[36px] ${
                           isActive
                             ? "bg-[var(--navigation-selected)] font-semibold text-[#f2f6fa]"
                             : "font-medium text-[#a9bdca] hover:bg-[#192d3c] hover:text-[#f2f6fa]"
@@ -314,7 +417,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         {isActive && (
                           <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-[2px] bg-[var(--navigation-accent)]" />
                         )}
-                        <Icon className="h-4 w-4 shrink-0" />
+                        <Icon className={`h-4 w-4 shrink-0 ${isActive ? "text-[var(--navigation-accent)]" : ""}`} />
                         {!sidebarCompact && <span className="truncate">{item.label}</span>}
                       </NavLink>
                     );
@@ -350,19 +453,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Top Bar (50px height matching Figma) */}
-        <header className="relative z-30 flex h-[50px] shrink-0 items-center gap-3 border-b border-[var(--border-subtle)] bg-[var(--surface-card)] px-5">
-          <button
-            type="button"
-            onClick={() => setMobileNavOpen(true)}
-            className="rounded p-1.5 text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)] lg:hidden"
-            aria-label="Open navigation"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
+        {/* Top Bar (Responsive 0px overflow from 320px to 1920px) */}
+        <header className="relative z-30 flex min-h-[54px] shrink-0 items-center justify-between gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 sm:gap-3 sm:px-5">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)] lg:hidden"
+              aria-label="Open navigation"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
 
-          {/* Service Health Dots (operational connectivity status) */}
-          <div className="hidden items-center gap-2 md:flex">
+            {/* Service Health Dots (operational connectivity status) */}
+            <div className="hidden items-center gap-1.5 xl:flex">
             <span
               title={
                 opsOnline === true
@@ -371,7 +475,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   ? "Routing & Optimization Engine offline"
                   : "Checking Routing & Optimization Engine"
               }
-              className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-[11px] font-medium ${
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded border px-2 py-0.5 text-[11px] font-medium ${
                 opsOnline === true
                   ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                   : opsOnline === false
@@ -398,7 +502,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   ? "Battery & ML Prediction Engine offline"
                   : "Checking Battery & ML Prediction Engine"
               }
-              className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-[11px] font-medium ${
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded border px-2 py-0.5 text-[11px] font-medium ${
                 mlOnline === true
                   ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                   : mlOnline === false
@@ -418,25 +522,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               ML Engine {mlOnline === true ? "· Online" : mlOnline === false ? "· Offline" : ""}
             </span>
           </div>
+          </div>
 
-          <div className="flex-1" />
-
+          <div className="flex min-w-0 items-center gap-1 sm:gap-2">
           {/* Open Field Incident Trigger */}
           {openIncidentCount > 0 && (
             <button
               type="button"
               onClick={() => setIncidentDrawerOpen(true)}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[6px] border border-[#f5c2bf] bg-[var(--status-critical-surface)] px-2.5 text-[11px] font-semibold text-[var(--status-critical-text)] hover:bg-red-100"
+              className="inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-[6px] border border-[#f5c2bf] bg-[var(--status-critical-surface)] px-2 text-[11px] font-semibold text-[var(--status-critical-text)] hover:bg-red-100 sm:min-h-[32px] sm:px-2.5"
+              aria-label={`${openIncidentCount} Field Incident`}
             >
-              <AlertTriangle className="h-3.5 w-3.5" />
-              <span>{openIncidentCount} Field Incident</span>
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              <span className="sm:hidden">{openIncidentCount}</span>
+              <span className="hidden sm:inline">{openIncidentCount} Field Incident</span>
             </button>
           )}
 
           {/* Local Demo Role Switcher: Administrator | Fleet Manager | Driver */}
           <div
             title="Demo role switch — local preview without production multi-user authentication"
-            className="flex shrink-0 items-center gap-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] p-0.5"
+            className="flex shrink-0 items-center gap-0.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] p-0.5"
           >
             <span className="hidden px-1.5 text-[10px] font-semibold uppercase tracking-[0.04em] text-[var(--text-muted)] xl:inline">
               Demo role
@@ -444,100 +550,120 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => {
+                setMobileNavOpen(false);
                 setRoleMode("admin");
                 navigate("/executive");
               }}
-              className={`rounded-[5px] px-2 py-1 text-[11px] font-semibold transition-colors ${
+              className={`min-h-[38px] rounded-[6px] px-2 py-1 text-[11px] font-semibold transition-colors duration-150 sm:min-h-[28px] sm:px-2.5 ${
                 roleMode === "admin"
                   ? "bg-[var(--brand-action)] text-white"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
-              Administrator
+              <span className="sm:hidden">Admin</span>
+              <span className="hidden sm:inline">Administrator</span>
             </button>
             <button
               type="button"
-              onClick={() => {
+                onClick={() => {
+                setMobileNavOpen(false);
                 setRoleMode("manager");
-                if (location.pathname === "/executive" || location.pathname === "/driver") {
+                if (
+                  location.pathname === "/executive" ||
+                  location.pathname === "/analytics" ||
+                  location.pathname === "/driver"
+                ) {
                   navigate("/");
                 }
               }}
-              className={`rounded-[5px] px-2 py-1 text-[11px] font-semibold transition-colors ${
+              className={`min-h-[38px] rounded-[6px] px-2 py-1 text-[11px] font-semibold transition-colors duration-150 sm:min-h-[28px] sm:px-2.5 ${
                 roleMode === "manager"
                   ? "bg-[var(--brand-action)] text-white"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
-              Fleet Manager
+              <span className="sm:hidden">Ops</span>
+              <span className="hidden sm:inline">Fleet Manager</span>
             </button>
             <button
               type="button"
-              onClick={() => setRoleMode("driver")}
-              className={`inline-flex items-center gap-1 rounded-[5px] px-2 py-1 text-[11px] font-semibold transition-colors ${
+              onClick={() => {
+                setMobileNavOpen(false);
+                setRoleMode("driver");
+              }}
+              className={`inline-flex min-h-[38px] items-center gap-1 rounded-[6px] px-2 py-1 text-[11px] font-semibold transition-colors duration-150 sm:min-h-[28px] sm:px-2.5 ${
                 roleMode === "driver"
                   ? "bg-[var(--brand-action)] text-white"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
-              <UserCheck className="h-3 w-3" />
+              <UserCheck className="hidden h-3 w-3 sm:inline" />
               Driver
             </button>
           </div>
 
           {/* Universal Search Trigger */}
-          {roleMode === "manager" && (
-            <button
-              type="button"
-              onClick={() => setCommandPaletteOpen(true)}
-              className="hidden h-[32px] w-full max-w-[240px] items-center gap-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 text-left hover:border-[var(--border-strong)] 2xl:flex"
-            >
-              <Search className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
-              <span className="flex-1 truncate text-[12px] text-[var(--text-muted)]">
-                Search vehicles, orders, stations…
-              </span>
-              <kbd className="hidden rounded-[4px] border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)] md:inline-block">
-                Ctrl + K
-              </kbd>
-            </button>
+          {(roleMode === "manager" || roleMode === "admin") && (
+            <>
+              <button
+                type="button"
+                onClick={() => setCommandPaletteOpen(true)}
+                aria-label="Open quick search"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] sm:h-8 sm:w-8 xl:hidden"
+              >
+                <Search className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setCommandPaletteOpen(true)}
+                className="hidden h-[32px] w-[195px] items-center gap-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 text-left hover:border-[var(--border-strong)] xl:flex 2xl:w-[230px]"
+              >
+                <Search className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                <span className="flex-1 truncate text-[12px] text-[var(--text-muted)]">
+                  Search vehicles, orders, stations…
+                </span>
+                <kbd className="rounded-[4px] border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+                  Ctrl+K
+                </kbd>
+              </button>
+            </>
           )}
-
-          <div className="flex-1" />
 
           {/* Data Source Status */}
           <button
             type="button"
             onClick={() => setActiveModal("data-source")}
-            className="flex items-center gap-1.5 rounded-[6px] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)]"
+            aria-label={`Operating mode: ${dataMode}, updated ${lastUpdatedIst}`}
+            className="inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-[6px] px-1.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)] sm:min-h-[32px] sm:gap-1.5 sm:px-2"
           >
             <span
-              className={`h-1.5 w-1.5 rounded-full ${
+              className={`h-2 w-2 shrink-0 rounded-full ${
                 dataMode === "Live" ? "bg-[var(--status-warning)]" : "bg-[var(--brand-primary)]"
               }`}
             />
-            <span className="tabular-nums whitespace-nowrap">
-              {dataMode} · Updated {lastUpdatedIst}
+            <span className="hidden tabular-nums whitespace-nowrap md:inline">
+              {dataMode} · {lastUpdatedIst}
             </span>
           </button>
 
-          <div className="h-[22px] w-px bg-[var(--border-subtle)]" />
+          <div className="hidden h-[20px] w-px bg-[var(--border-subtle)] sm:block" />
 
           {/* Notifications Bell */}
           <div className="relative">
             <button
               type="button"
               onClick={() => setNotifOpen((o) => !o)}
-              className="relative flex h-8 w-8 items-center justify-center rounded-[6px] text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)]"
+              className="relative flex h-11 w-11 items-center justify-center rounded-[8px] text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)] sm:h-8 sm:w-8"
               aria-label="Notifications"
             >
               <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
-                <span className="absolute right-1 top-1 flex h-2 w-2 rounded-full bg-[var(--status-critical)]" />
+                <span className="absolute right-2.5 top-2.5 flex h-2 w-2 rounded-full bg-[var(--status-critical)] sm:right-1.5 sm:top-1.5" />
               )}
             </button>
 
             {notifOpen && (
-              <div className="absolute right-0 top-10 z-50 w-[340px] rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3 shadow-lg">
+              <div className="absolute right-0 top-12 z-[105] w-[320px] max-w-[calc(100vw-24px)] rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3 shadow-lg sm:top-10 sm:w-[340px]">
                 <div className="flex items-center justify-between pb-2">
                   <span className="text-[13px] font-semibold text-[var(--text-primary)]">
                     Operational Alerts ({unreadCount} unread)
@@ -583,13 +709,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )}
           </div>
 
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--brand-selected)] text-[10px] font-semibold text-[var(--brand-action)]">
+          <div className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--brand-selected)] text-[10px] font-semibold text-[var(--brand-action)] sm:flex">
             DR
+          </div>
           </div>
         </header>
 
         {/* Scrollable Workspace Content */}
-        <main className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">{children}</main>
+        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-3.5 py-4 sm:px-6 sm:py-5">{children}</main>
       </div>
 
       {/* Field Incident Drawer */}
@@ -605,7 +732,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Command Palette (Ctrl + K) */}
       {commandPaletteOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/40 pt-20"
+          className="fixed inset-0 z-[100] flex items-start justify-center bg-[#0f1f2b]/50 pt-20"
           onClick={() => setCommandPaletteOpen(false)}
         >
           <div
@@ -662,7 +789,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Data Source & Provenance Switcher Modal */}
       {activeModal === "data-source" && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0f1f2b]/55 p-4"
           onClick={() => setActiveModal(null)}
         >
           <div

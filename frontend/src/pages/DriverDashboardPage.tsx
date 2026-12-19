@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
+  Battery,
   BatteryCharging,
   CheckCircle2,
   ClipboardCheck,
@@ -11,7 +12,9 @@ import {
   ShieldCheck,
   Truck,
   User,
+  Zap,
 } from "lucide-react";
+import { EvoraLogoMark } from "../components/EvoraLogo";
 import { NagpurMap } from "../components/NagpurMap";
 import { DemoLabel } from "../components/qr/DemoLabel";
 import type { ParsedEvoraQr } from "../components/qr/qrCodec";
@@ -259,28 +262,26 @@ export function DriverDashboardPage() {
   };
 
   return (
-    <div className="min-h-dvh bg-[var(--surface-application)] pb-24 text-[var(--text-primary)]">
-      {/* Compact Top Role Bar (Mobile-first, supports direct switch to Admin / Manager) */}
-      <header className="sticky top-0 z-30 border-b border-[var(--navigation-border)] bg-[var(--surface-sidebar)] px-3 py-2.5 text-white">
-        <div className="mx-auto flex max-w-xl flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="text-[16px] font-bold tracking-[-0.02em] text-[#f2f6fa]">
-              <span className="text-[#45c5b4]">ϟ</span> EVora
-            </span>
-            <span className="rounded bg-[#1b434d] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#45c5b4]">
-              Driver App (Preview)
+    <div className="min-h-dvh w-full overflow-x-hidden bg-[var(--surface-application)] pb-24 text-[var(--text-primary)]">
+      {/* Compact Top Header matching approved Figma (`128:2616`) */}
+      <header className="sticky top-0 z-30 border-b border-[var(--navigation-border)] bg-[var(--surface-sidebar)] px-4 py-3 text-white">
+        <div className="mx-auto flex max-w-xl items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <EvoraLogoMark className="h-[26px] w-[26px] shrink-0" />
+            <span className="truncate text-[17px] font-semibold tracking-[-0.01em] text-[#f2f6fa]">
+              EVora
             </span>
           </div>
 
           <div
             role="group"
             aria-label="Demo role switch"
-            className="flex items-center gap-1 rounded-[6px] border border-[#223746] bg-[#172b3a] p-0.5"
+            className="flex shrink-0 items-center gap-0.5 rounded-[6px] border border-[var(--navigation-border)] bg-[var(--navigation-raised)] p-0.5"
           >
             {(
               [
                 { key: "admin", label: "Admin" },
-                { key: "manager", label: "Manager" },
+                { key: "manager", label: "Ops" },
                 { key: "driver", label: "Driver" },
               ] as const
             ).map((r) => (
@@ -288,10 +289,10 @@ export function DriverDashboardPage() {
                 key={r.key}
                 type="button"
                 onClick={() => setRoleMode(r.key)}
-                className={`rounded-[5px] px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                className={`min-h-[34px] whitespace-nowrap rounded-[5px] px-2.5 py-1 text-[11px] font-semibold transition-colors duration-150 ${
                   r.key === "driver"
                     ? "bg-[var(--brand-action)] text-white"
-                    : "text-[#bdcdd6] hover:text-white"
+                    : "text-[var(--navigation-secondary)] hover:text-white"
                 }`}
               >
                 {r.label}
@@ -302,131 +303,86 @@ export function DriverDashboardPage() {
       </header>
 
       {/* Main Mobile Container */}
-      <main className="mx-auto w-full max-w-xl space-y-4 px-3.5 pt-4">
-        {/* Driver Selector Bar (EV-07 vs EV-12 for Two-Driver Relay & QR Test) */}
-        <section className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--surface-sidebar)] text-[13px] font-bold text-[#45c5b4]">
-              {driverVehicle.driver_initials}
-            </div>
-            <div>
-              <div className="text-[14px] font-semibold text-[var(--text-primary)]">
-                {driverVehicle.driver}
-              </div>
-              <div className="text-[12px] text-[var(--text-secondary)]">
-                {driverVehicle.vehicle_id} · {driverVehicle.model}
-              </div>
-            </div>
-          </div>
-
-          <label className="flex items-center gap-2 text-[12px] font-semibold text-[var(--text-secondary)]">
-            <span>Demo driver</span>
-            <select
-              aria-label="Select demo driver vehicle"
-              value={activeDriverId}
-              onChange={(e) => {
-                setContinuityDriver(e.target.value as ContinuityDriverId);
-                setScannedStationId(null);
-                setScanNotice(null);
-                setScanError(null);
-              }}
-              className="min-h-[38px] rounded-[8px] border border-[var(--border-strong)] bg-white px-2.5 text-[12px] font-semibold text-[var(--text-primary)]"
-            >
-              <option value="EV-07">EV-07 (Sanket · Urgent)</option>
-              <option value="EV-12">EV-12 (Sneha · Rescue)</option>
-            </select>
-          </label>
-        </section>
-
-        {/* TAB 1: TODAY */}
+      <main className="mx-auto w-full max-w-xl space-y-4 px-4 pt-4">
+        {/* TAB 1: TODAY (`128:2615`) */}
         {activeTab === "today" && (
-          <div className="space-y-3.5">
-            {/* Battery & Range KPI */}
-            <div className="grid grid-cols-2 gap-3 tabular-nums">
-              <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3.5">
-                <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
-                  Current Battery
+          <div className="space-y-4">
+            {/* Title + Simulated Badge (`128:3104`) */}
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 space-y-0.5">
+                <h1 className="text-[28px] font-semibold leading-[34px] tracking-[-0.02em] text-[var(--text-primary)]">
+                  Today
+                </h1>
+                <p className="text-[12px] text-[var(--text-secondary)]">
+                  Nagpur demo · {recommendedStation?.name ?? recommendedStationId}
+                </p>
+              </div>
+              <ProvenanceBadge source="Simulated" />
+            </div>
+
+            {/* Driver Identity & Floating Battery SOC Box (`128:3110`) */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0 space-y-1">
+                <div className="truncate text-[17px] font-semibold text-[var(--text-primary)]">
+                  {driverVehicle.driver}
                 </div>
-                <div
-                  className={`mt-1 text-[28px] font-bold leading-none ${
-                    currentSoc <= 35
-                      ? "text-[var(--status-critical-text)]"
-                      : "text-[var(--brand-action)]"
-                  }`}
-                >
-                  {currentSoc}%
-                </div>
-                <div className="mt-1 text-[11px] text-[var(--text-secondary)]">
-                  10% reserve floor
+                <div className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--text-secondary)]">
+                  <span>Assigned vehicle · {driverVehicle.vehicle_id}</span>
+                  <select
+                    aria-label="Select demo driver vehicle"
+                    value={activeDriverId}
+                    onChange={(e) => {
+                      setContinuityDriver(e.target.value as ContinuityDriverId);
+                      setScannedStationId(null);
+                      setScanNotice(null);
+                      setScanError(null);
+                    }}
+                    className="min-h-[30px] rounded-[6px] border border-[var(--border-subtle)] bg-white px-2 text-[12px] font-medium text-[var(--text-primary)]"
+                  >
+                    <option value="EV-07">Switch: EV-07</option>
+                    <option value="EV-12">Switch: EV-12</option>
+                  </select>
                 </div>
               </div>
-              <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3.5">
-                <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
-                  Safe Reach Est.
+
+              <div className="shrink-0 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-2 text-right tabular-nums">
+                <div className="flex items-center justify-end gap-1.5">
+                  <Battery
+                    className={`h-5 w-5 ${
+                      currentSoc <= 35 ? "text-[var(--status-critical-text)]" : "text-[var(--brand-action)]"
+                    }`}
+                  />
+                  <span className="text-[28px] font-semibold leading-[33px] text-[var(--text-primary)]">
+                    {currentSoc}%
+                  </span>
                 </div>
-                <div className="mt-1 text-[28px] font-bold leading-none text-[var(--text-primary)]">
-                  ~{estRangeKm} km
-                </div>
-                <div className="mt-1 text-[11px] text-[var(--text-secondary)]">
-                  Scenario assumption
+                <div className="text-[11px] text-[var(--text-secondary)]">
+                  Battery SOC · ~{estRangeKm} km
                 </div>
               </div>
             </div>
 
-            {/* Active Instruction / Recovery Notice */}
+            {/* Hero Current Delivery Card (`128:3122`) */}
             <section
-              className={`rounded-[10px] border p-4 ${
+              className={`space-y-4 rounded-[8px] border bg-[var(--surface-card)] p-5 ${
                 approvedPlan
-                  ? "border-2 border-[var(--brand-action)] bg-[var(--brand-selected)]"
-                  : isSender
-                  ? "border-[#f3d19e] bg-[var(--status-warning-surface)]"
-                  : "border-[var(--border-subtle)] bg-[var(--surface-card)]"
+                  ? "border-[var(--brand-action)]"
+                  : "border-[var(--border-subtle)]"
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <StatusBadge tone={approvedPlan ? "brand" : isSender ? "warning" : "neutral"}>
-                  {approvedPlan
-                    ? approvedPlan === "relay"
-                      ? `Relay Rev #${approvedRevision}`
-                      : `Charge Plan Rev #${approvedRevision}`
-                    : "Baseline Shift"}
-                </StatusBadge>
-                <ProvenanceBadge source="Simulated" compact />
-              </div>
-              <h1 className="mt-2 text-[18px] font-semibold leading-snug text-[var(--text-primary)]">
-                {instructionHeadline}
-              </h1>
-
-              {approvedPlan && !driverRouteAcknowledged && (
-                <button
-                  type="button"
-                  onClick={() => setDriverRouteAcknowledged(true)}
-                  className="touch-target mt-3 inline-flex w-full items-center justify-center gap-2 rounded-[8px] bg-[var(--brand-action)] px-4 text-[13px] font-semibold text-white hover:bg-[var(--brand-hover)]"
-                >
-                  <CheckCircle2 className="h-4 w-4" />
-                  Acknowledge updated instruction
-                </button>
-              )}
-              {driverRouteAcknowledged && (
-                <div className="mt-2 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--status-success-text)]">
-                  <CheckCircle2 className="h-4 w-4" />
-                  Instruction acknowledged locally
-                </div>
-              )}
-            </section>
-
-            {/* Assigned Manifest Card (Strictly accurate ownership!) */}
-            <section className="space-y-2.5 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 text-[13px]">
-              <div className="flex items-center justify-between">
-                <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">
-                  Assigned Orders &amp; Next Stop
-                </h2>
+                <span className="text-[13px] font-medium text-[var(--brand-pressed)]">
+                  Current delivery
+                </span>
                 <StatusBadge
+                  className="shrink-0 whitespace-nowrap"
                   tone={
                     custodyState === "released"
                       ? "warning"
                       : custodyState === "transferred"
                       ? "success"
+                      : approvedPlan
+                      ? "brand"
                       : "neutral"
                   }
                 >
@@ -442,76 +398,155 @@ export function DriverDashboardPage() {
                 </StatusBadge>
               </div>
 
-              <dl className="divide-y divide-[var(--border-subtle)] text-[12px]">
-                <div className="flex justify-between py-2">
-                  <dt className="text-[var(--text-secondary)]">Primary Destination</dt>
-                  <dd className="font-semibold text-[var(--text-primary)]">
-                    {isSender && isTransferred
-                      ? "Nagpur Central Depot"
-                      : isSender || isTransferred
-                      ? "MIHAN Logistics Park (Dock B)"
-                      : "Wardha Sector Stop #1025-B"}
-                  </dd>
-                </div>
-                <div className="flex justify-between py-2">
-                  <dt className="text-[var(--text-secondary)]">Assigned Charger</dt>
-                  <dd className="font-semibold text-[var(--text-primary)]">
-                    {recommendedStation?.name ?? recommendedStationId}
-                  </dd>
-                </div>
-                <div className="flex justify-between py-2">
-                  <dt className="text-[var(--text-secondary)]">Hub Cargo Constraint</dt>
-                  <dd className="font-medium text-[var(--text-primary)]">
-                    {continuityState.scenario.weight} kg sealed cargo
-                  </dd>
-                </div>
-              </dl>
+              <div className="text-[28px] font-semibold leading-[34px] tracking-[-0.02em] text-[var(--text-primary)]">
+                {isSender
+                  ? isTransferred
+                    ? "Return to Depot"
+                    : "Order #1024"
+                  : custodyState === "transferred"
+                  ? "Order #1024"
+                  : "Order #1025-B"}
+              </div>
 
-              {/* Quick action CTAs */}
-              <div className="grid gap-2 pt-1 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setScanWorkflow(canPerformCustodyScan ? "custody" : "charger");
-                    setActiveTab("scan");
-                  }}
-                  className="touch-target inline-flex items-center justify-center gap-2 rounded-[8px] bg-[var(--brand-action)] px-3 text-[13px] font-semibold text-white hover:bg-[var(--brand-hover)]"
+              {/* Active Continuity / Incident Update inside Card when triggered */}
+              {(approvedPlan || activeIncidentForDriver?.stationId === "CS-12") && (
+                <div
+                  className={`rounded-[8px] border px-3 py-2.5 text-[12px] leading-snug ${
+                    approvedPlan
+                      ? "border-[#b2ddda] bg-[var(--brand-selected)] text-[var(--text-primary)]"
+                      : "border-[#fedf89] bg-[var(--status-warning-surface)] text-[var(--status-warning-text)]"
+                  }`}
                 >
-                  <QrCode className="h-4 w-4" />
-                  {canPerformCustodyScan
-                    ? isSender
-                      ? "Scan Release QR"
-                      : "Scan Accept QR"
-                    : "Report / Scan Charger QR"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("map")}
-                  className="touch-target inline-flex items-center justify-center gap-2 rounded-[8px] border border-[var(--border-strong)] bg-white px-3 text-[13px] font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-secondary)]"
-                >
-                  <MapPin className="h-4 w-4 text-[var(--brand-action)]" />
-                  Open Route Map
-                </button>
+                  <div className="font-medium">{instructionHeadline}</div>
+                  {approvedPlan && !driverRouteAcknowledged && (
+                    <button
+                      type="button"
+                      onClick={() => setDriverRouteAcknowledged(true)}
+                      className="touch-target mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-[6px] bg-white px-3 text-[12px] font-semibold text-[var(--brand-action)] shadow-xs ring-1 ring-[#b2ddda]"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Acknowledge updated instruction
+                    </button>
+                  )}
+                  {driverRouteAcknowledged && (
+                    <div className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--status-success-text)]">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Instruction acknowledged locally
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Destination & Expected Arrival Box (`128:3129`) */}
+              <div className="flex items-start justify-between gap-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] p-3">
+                <div className="min-w-0 space-y-1">
+                  <div className="text-[12px] text-[var(--text-secondary)]">Next stop</div>
+                  <div className="flex items-center gap-1.5 text-[15px] font-medium text-[var(--text-primary)]">
+                    <MapPin className="h-4 w-4 shrink-0 text-[var(--brand-action)]" />
+                    <span className="truncate">
+                      {isSender && isTransferred
+                        ? "Nagpur Central Depot"
+                        : isSender && approvedPlan === "relay"
+                        ? "Authorized Transfer Hub"
+                        : isSender || isTransferred
+                        ? "MIHAN, Nagpur"
+                        : "Wardha Sector #1025-B"}
+                    </span>
+                  </div>
+                </div>
+                <div className="shrink-0 space-y-1 text-right tabular-nums">
+                  <div className="text-[12px] text-[var(--text-secondary)]">Expected arrival</div>
+                  <div className="text-[15px] font-medium text-[var(--text-primary)]">
+                    {isSender
+                      ? approvedPlan === "relay" && !isTransferred
+                        ? `${formatMinutesAfter1400(continuityEvaluation.meet)} IST`
+                        : "14:35 IST"
+                      : isTransferred
+                      ? `${formatMinutesAfter1400(
+                          continuityEvaluation.plans.find((p) => p.id === "relay")?.eta[0] ?? 43
+                        )} IST`
+                      : "15:10 IST"}
+                  </div>
+                </div>
+              </div>
+
+              {/* Primary Button Stack (`128:3140`) */}
+              <div className="space-y-2">
+                {canPerformCustodyScan ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScanWorkflow("custody");
+                        setActiveTab("scan");
+                      }}
+                      className="touch-target inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[6px] bg-[var(--brand-action)] px-4 text-[13px] font-semibold text-white hover:bg-[var(--brand-hover)]"
+                    >
+                      <QrCode className="h-4 w-4" />
+                      {isSender ? "Scan Release QR" : "Scan Accept QR"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("map")}
+                      className="touch-target inline-flex w-full items-center justify-center gap-2 rounded-[6px] border border-[var(--border-strong)] bg-white px-4 text-[13px] font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-secondary)]"
+                    >
+                      View delivery route
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("map")}
+                    className="touch-target inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[6px] bg-[var(--brand-action)] px-4 text-[13px] font-semibold text-white hover:bg-[var(--brand-hover)]"
+                  >
+                    View delivery route
+                  </button>
+                )}
               </div>
             </section>
 
-            {/* Quick Stationary Progress Actions */}
-            <section className="space-y-2 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4">
-              <label className="flex cursor-pointer items-center gap-2 text-[12px] font-medium text-[var(--text-primary)]">
+            {/* Disrupted Charging Instruction Card (`128:3144`) */}
+            <section className="space-y-2 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-3">
+              <div className="flex items-center gap-2">
+                <Zap className="h-[18px] w-[18px] shrink-0 text-[var(--status-warning-text)]" />
+                <span className="text-[13px] font-medium text-[var(--status-warning-text)]">
+                  If charging is disrupted
+                </span>
+              </div>
+              <p className="text-[13px] leading-[18px] text-[var(--text-primary)]">
+                Stop safely and scan the charger QR to report the issue. Follow recovery instructions
+                once approved.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setScanWorkflow("charger");
+                  setActiveTab("scan");
+                }}
+                className="inline-flex min-h-[36px] items-center gap-1.5 text-[12px] font-semibold text-[var(--brand-action)] hover:underline"
+              >
+                <QrCode className="h-3.5 w-3.5" />
+                Open charger QR scanner →
+              </button>
+            </section>
+
+            {/* Compact Stationary Progress Controls */}
+            <section className="space-y-2.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4">
+              <label className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-3 py-2 text-[12px] font-medium text-[var(--text-primary)]">
                 <input
                   type="checkbox"
                   checked={stationaryConfirmed}
                   onChange={(e) => setStationaryConfirmed(e.target.checked)}
-                  className="h-4 w-4 accent-[#08776d]"
+                  className="h-4 w-4 shrink-0 accent-[#087f7b]"
                 />
-                <span>Vehicle is parked safely (required before status updates or QR scans)</span>
+                <span>Vehicle is parked safely (required before updates or QR scans)</span>
               </label>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   disabled={!stationaryConfirmed || driverDeliveryStatus === "En Route"}
                   onClick={() => setDriverDeliveryStatus("En Route")}
-                  className="touch-target rounded-[8px] border border-[var(--border-strong)] bg-white px-3 text-[12px] font-semibold text-[var(--text-primary)] disabled:opacity-45"
+                  className="touch-target whitespace-nowrap rounded-[6px] border border-[var(--border-strong)] bg-white px-2.5 text-[12px] font-semibold text-[var(--text-primary)] transition-colors duration-150 disabled:opacity-45"
                 >
                   Mark En Route
                 </button>
@@ -519,12 +554,16 @@ export function DriverDashboardPage() {
                   type="button"
                   disabled={!stationaryConfirmed || driverDeliveryStatus === "Completed"}
                   onClick={() => setDriverDeliveryStatus("Completed")}
-                  className="touch-target rounded-[8px] border border-[var(--brand-action)] bg-[var(--brand-selected)] px-3 text-[12px] font-semibold text-[var(--brand-action)] disabled:opacity-45"
+                  className="touch-target whitespace-nowrap rounded-[6px] border border-[var(--brand-action)] bg-[var(--brand-selected)] px-2.5 text-[12px] font-semibold text-[var(--brand-action)] transition-colors duration-150 disabled:opacity-45"
                 >
-                  Complete Shift Stop
+                  Complete Stop
                 </button>
               </div>
             </section>
+
+            <p className="text-[12px] text-[var(--text-secondary)]">
+              Battery and ETA are from the demo snapshot. Cargo load: {continuityState.scenario.weight} kg.
+            </p>
           </div>
         )}
 
@@ -597,13 +636,13 @@ export function DriverDashboardPage() {
                   setScanError(null);
                   clearContinuityMessage();
                 }}
-                className={`touch-target rounded-[8px] px-3 text-[12px] font-semibold transition-colors ${
+                className={`touch-target whitespace-nowrap rounded-[8px] px-2.5 text-[12px] font-semibold transition-colors duration-150 ${
                   scanWorkflow === "charger"
                     ? "bg-[var(--brand-action)] text-white"
                     : "text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)]"
                 }`}
               >
-                1. Inspect Charger QR
+                1. Charger QR
               </button>
               <button
                 type="button"
@@ -612,7 +651,7 @@ export function DriverDashboardPage() {
                   setScanError(null);
                   setScanNotice(null);
                 }}
-                className={`touch-target rounded-[8px] px-3 text-[12px] font-semibold transition-colors ${
+                className={`touch-target whitespace-nowrap rounded-[8px] px-2.5 text-[12px] font-semibold transition-colors duration-150 ${
                   scanWorkflow === "custody"
                     ? "bg-[var(--brand-action)] text-white"
                     : "text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)]"
@@ -934,12 +973,12 @@ export function DriverDashboardPage() {
         )}
       </main>
 
-      {/* Mobile Sticky Bottom Navigation with Safe-Area Padding */}
+      {/* Mobile Sticky Bottom Navigation matching Figma (`128:2618`) */}
       <nav
         aria-label="Driver bottom navigation"
-        className="safe-area-bottom fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-subtle)] bg-[var(--surface-card)]"
+        className="safe-area-bottom fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-subtle)] bg-[var(--surface-card)] px-2 pt-1.5"
       >
-        <div className="mx-auto grid max-w-xl grid-cols-4">
+        <div className="mx-auto grid max-w-xl grid-cols-4 gap-1">
           {(
             [
               { id: "today", label: "Today", icon: BatteryCharging },
@@ -955,16 +994,12 @@ export function DriverDashboardPage() {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`touch-target relative flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-semibold transition-colors ${
-                  active ? "text-[var(--brand-action)]" : "text-[var(--text-secondary)]"
+                className={`touch-target flex flex-col items-center justify-center gap-1 rounded-[8px] py-1.5 text-[12px] transition-colors ${
+                  active
+                    ? "bg-[var(--surface-hover)] font-medium text-[var(--brand-action)]"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 }`}
               >
-                {active && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-0 h-[3px] w-10 rounded-b bg-[var(--brand-action)]"
-                  />
-                )}
                 <Icon className="h-5 w-5" aria-hidden="true" />
                 <span>{item.label}</span>
               </button>

@@ -1,24 +1,22 @@
-import { ArrowRight, ShieldAlert, Truck } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, ShieldAlert } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { isTrainedMlSource } from "../api/optimization";
 import { ProvenanceBadge } from "../components/ProvenanceBadge";
-import { Metric } from "../components/ui/Metric";
-import { PageHeader } from "../components/ui/PageHeader";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { useAppState } from "../context/AppStateContext";
-import { CustodyTimeline } from "../features/continuity/CustodyTimeline";
+import { CONTINUITY_SCENARIO_FACTS, formatMinutesAfter1400 } from "../features/continuity/scenario";
+
+function formatInr(value: number): string {
+  return `₹${value.toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
 
 /**
- * Slim Administrator Executive Overview reusing live optimization, Analytics/ML metadata,
- * Continuity projection, and QR custody/incident records with strict metric scopes.
+ * Administrator Overview aligned cleanly to approved Figma layout (`128:2610`),
+ * wired strictly to live Continuity evaluation, incident queue, custody audit history, and ML metadata.
  */
 export function ExecutiveOverviewPage() {
   const navigate = useNavigate();
@@ -35,16 +33,40 @@ export function ExecutiveOverviewPage() {
     setIncidentDrawerOpen,
   } = useAppState();
 
-  const activeOpt = fleetOptResult ?? baselineOptResult;
-  const { approvedPlan, custodyState, custodyEvents, approvedAtIst } = continuityState;
-  const chosenContinuity = approvedPlan
-    ? continuityEvaluation.plans.find((p) => p.id === approvedPlan) ?? null
-    : null;
-  const chargeBaseline = continuityEvaluation.plans.find((p) => p.id === "charge") ?? null;
+  const [costAssumptionsOpen, setCostAssumptionsOpen] = useState(true);
+  const [dataSourcesOpen, setDataSourcesOpen] = useState(true);
 
-  // Scoped fleet utilization metrics
+  const activeOpt = fleetOptResult ?? baselineOptResult;
+  const { approvedPlan, custodyState, custodyEvents, approvedAtIst, assumptions } = continuityState;
+
+  const chargePlan = continuityEvaluation.plans.find((p) => p.id === "charge");
+  const relayPlan = continuityEvaluation.plans.find((p) => p.id === "relay");
+  const activePlan =
+    (approvedPlan ? continuityEvaluation.plans.find((p) => p.id === approvedPlan) : null) ??
+    (continuityEvaluation.recommendation
+      ? continuityEvaluation.plans.find((p) => p.id === continuityEvaluation.recommendation)
+      : null) ??
+    relayPlan ??
+    chargePlan;
+
+  const onTimeCount = activePlan ? 2 - activePlan.missed : 0;
+  const activeCost = activePlan?.feasible ? activePlan.cost : null;
+  const costReduction =
+    activePlan &&
+    activePlan.id !== "charge" &&
+    chargePlan?.feasible &&
+    activePlan.feasible
+      ? Math.round((chargePlan.cost - activePlan.cost) * 100) / 100
+      : null;
+
+  const maxComparisonCost = Math.max(
+    chargePlan?.cost ?? 0,
+    relayPlan?.cost ?? 0,
+    1
+  );
+
+  // Scoped fleet utilization metrics (preserved concisely in disclosure & footnote)
   const activeVans = vehicles.filter((v) => v.status !== "Available").length;
-  const batchOrders = orders.length;
   const batchAssigned = orders.filter((o) => Boolean(o.assigned_vehicle_id)).length;
   const batchExpectedEnergy = Number(
     (
@@ -65,38 +87,6 @@ export function ExecutiveOverviewPage() {
     ).toFixed(2)
   );
 
-  // Scoped Continuity Two-Order Recovery metrics
-  const continuityOnTime = chosenContinuity ? `${2 - chosenContinuity.missed}/2` : "0/2 pending";
-  const continuityCostPerOrder = chosenContinuity
-    ? `₹${(chosenContinuity.cost / 2).toFixed(2)}`
-    : "Awaiting approval";
-  const costDeltaVsCharge =
-    chosenContinuity && chargeBaseline?.feasible
-      ? Math.round((chargeBaseline.cost - chosenContinuity.cost) * 100) / 100
-      : null;
-
-  const energyChartData = [
-    {
-      label: "Dispatch Batch (Expected)",
-      kwh: batchExpectedEnergy,
-      scope: `${batchAssigned} orders`,
-    },
-    {
-      label: "Dispatch Batch (Conservative)",
-      kwh: batchConservativeEnergy,
-      scope: `${batchAssigned} orders`,
-    },
-    ...(chosenContinuity
-      ? [
-          {
-            label: "Continuity Recovery (2 jobs)",
-            kwh: Number((chosenContinuity.energy / 0.9).toFixed(2)),
-            scope: approvedPlan === "relay" ? "Hub transfer" : "Backup charge",
-          },
-        ]
-      : []),
-  ];
-
   const openManagerOps = (path = "/") => {
     setRoleMode("manager");
     navigate(path);
@@ -106,207 +96,366 @@ export function ExecutiveOverviewPage() {
     (r) => r.status === "active" && (r.eventType === "failed" || r.eventType === "queue_delay")
   ).length;
 
+  const recommendedLabel =
+    continuityEvaluation.recommendation === "relay"
+      ? "Parcel transfer"
+      : continuityEvaluation.recommendation === "charge"
+      ? "Wait and charge"
+      : "Escalation required";
+
+  const custodyBadgeLabel =
+    custodyState === "transferred"
+      ? "Transferred"
+      : custodyState === "released"
+      ? "Pending receipt"
+      : custodyState === "approved"
+      ? "Approved"
+      : "Not started";
+
   return (
-    <div className="mx-auto max-w-[1280px] space-y-5">
-      <PageHeader
-        eyebrow="Administrator Executive Overview · Apex Logistics"
-        title="Operations & Continuity Summary"
-        subtitle="Scoped across Nagpur regional batch dispatch and the controlled CS-12 continuity recovery incident. No live telemetry, billing invoices, or actual SLA savings claimed."
-        badges={
-          <>
-            <ProvenanceBadge source="Simulated" compact />
-            <ProvenanceBadge source="Scenario Assumption" compact />
-          </>
-        }
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {activeIncidentCount > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setRoleMode("manager");
-                  setIncidentDrawerOpen(true);
-                  navigate("/");
-                }}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[8px] border border-[#f5c2bf] bg-[var(--status-critical-surface)] px-3 text-[12px] font-semibold text-[var(--status-critical-text)]"
-              >
-                <ShieldAlert className="h-4 w-4" />
-                {activeIncidentCount} Open Field Incident
-              </button>
-            )}
+    <div className="mx-auto max-w-[1220px] space-y-5">
+      {/* Page Title & Scenario Context (`128:2965`) */}
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <h1 className="text-[28px] font-semibold leading-[36px] tracking-[-0.02em] text-[var(--text-primary)]">
+            Administrator Overview
+          </h1>
+          <p className="text-[13px] text-[var(--text-secondary)]">
+            Nagpur Continuity · projected outcomes, not measured results
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <ProvenanceBadge source="Simulated" />
+          {activeIncidentCount > 0 && (
             <button
               type="button"
-              onClick={() => openManagerOps("/resilience")}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[8px] bg-[var(--brand-action)] px-3.5 text-[13px] font-semibold text-white hover:bg-[var(--brand-hover)]"
+              onClick={() => {
+                setRoleMode("manager");
+                setIncidentDrawerOpen(true);
+                navigate("/");
+              }}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[6px] border border-[#f5c2bf] bg-[var(--status-critical-surface)] px-3 text-[12px] font-semibold text-[var(--status-critical-text)]"
             >
-              Open Fleet Manager Operations
-              <ArrowRight className="h-4 w-4" />
+              <ShieldAlert className="h-3.5 w-3.5" />
+              {activeIncidentCount} Open Incident
             </button>
-          </div>
-        }
-      />
+          )}
+          <button
+            type="button"
+            onClick={() => openManagerOps("/resilience")}
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface-card)] px-3 text-[12px] font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-secondary)]"
+          >
+            Open Continuity
+            <ArrowRight className="h-3.5 w-3.5 text-[var(--brand-action)]" />
+          </button>
+        </div>
+      </header>
 
-      {/* Scoped Executive KPI Strip */}
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Metric
-          label="Continuity On-Time Commitments"
-          value={continuityOnTime}
-          tone={chosenContinuity && chosenContinuity.missed === 0 ? "success" : "warning"}
-          hint={`Scope: Controlled CS-12 incident (2 orders) · Approved: ${approvedPlan ?? "Pending manager"}`}
-        />
-        <Metric
-          label="Modeled Scenario Cost / Order"
-          value={continuityCostPerOrder}
-          tone="brand"
-          hint={
-            costDeltaVsCharge !== null && costDeltaVsCharge > 0
-              ? `Projected -₹${costDeltaVsCharge.toFixed(2)} vs charging baseline (modeled rates)`
-              : "Modeled cost using transparent ₹10/kWh + ₹1.50/min assumptions"
-          }
-        />
-        <Metric
-          label="Dispatch Planned Energy"
-          value={`${batchExpectedEnergy} kWh`}
-          hint={`Scope: ${batchAssigned}/${batchOrders} demo orders · Conservative bound ${batchConservativeEnergy} kWh`}
-        />
-        <Metric
-          label="Nagpur Fleet Utilization"
-          value={`${activeVans}/${vehicles.length} vehicles`}
-          hint="Scope: 5-vehicle regional scenario cohort (historical eHGV separate)"
-        />
+      {/* 3 Modeled Business Outcomes KPI Strip (`128:2971`) */}
+      <section className="grid gap-4 sm:grid-cols-3">
+        <div className="flex flex-col gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-5 py-4">
+          <span className="text-[13px] font-medium text-[var(--text-primary)]">
+            Expected on-time deliveries
+          </span>
+          <span className="text-[28px] font-semibold leading-[33px] tracking-[-0.02em] tabular-nums text-[var(--text-primary)]">
+            {onTimeCount} / 2
+          </span>
+          <span className="text-[12px] text-[var(--text-secondary)]">
+            {activePlan?.id === "relay" ? "Parcel transfer" : "Wait and charge"} · two evaluated orders
+            {approvedPlan ? " (approved)" : ""}
+          </span>
+        </div>
+
+        <div className="flex flex-col gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-5 py-4">
+          <span className="text-[13px] font-medium text-[var(--text-primary)]">
+            Modeled recovery cost
+          </span>
+          <span className="text-[28px] font-semibold leading-[33px] tracking-[-0.02em] tabular-nums text-[var(--text-primary)]">
+            {activeCost !== null ? formatInr(activeCost) : "Blocked"}
+          </span>
+          <span className="text-[12px] text-[var(--text-secondary)]">
+            {activePlan?.id === "relay" ? "Parcel transfer" : "Wait and charge"} · scenario estimate
+          </span>
+        </div>
+
+        <div className="flex flex-col gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-5 py-4">
+          <span className="text-[13px] font-medium text-[var(--text-primary)]">
+            Modeled cost reduction
+          </span>
+          <span className="text-[28px] font-semibold leading-[33px] tracking-[-0.02em] tabular-nums text-[var(--brand-pressed)]">
+            {costReduction !== null ? formatInr(costReduction) : "₹0.00"}
+          </span>
+          <span className="text-[12px] text-[var(--text-secondary)]">
+            Versus waiting to charge
+          </span>
+        </div>
       </section>
 
-      {/* Energy & Incident Overview */}
-      <div className="grid gap-4 lg:grid-cols-12">
-        <section className="space-y-3 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-[17px] font-semibold text-[var(--text-primary)]">
-                Predicted vs Conservative Energy Footprint
-              </h2>
-              <p className="text-[12px] text-[var(--text-secondary)]">
-                Expected dispatch consumption alongside conservative upper bound and recovery demand.
-              </p>
-            </div>
-            <ProvenanceBadge
-              source={
-                activeOpt?.energy_source === "trained_ml_model"
-                  ? "Predicted — ML"
-                  : "Predicted — Physics"
-              }
-              compact
-            />
+      {/* Recovery Outcome Comparison Card (`128:2984`) */}
+      <section className="space-y-4 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="space-y-0.5">
+            <h2 className="text-[17px] font-semibold text-[var(--text-primary)]">
+              Recovery outcome comparison
+            </h2>
+            <p className="text-[12px] text-[var(--text-secondary)]">
+              Modeled operational cost (INR) for the same two deliveries
+            </p>
           </div>
+          <ProvenanceBadge
+            source={isTrainedMlSource(activeOpt?.energy_source) ? "Predicted — ML" : "Predicted — Physics"}
+            compact
+          />
+        </div>
 
-          <div className="h-[220px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={energyChartData} margin={{ top: 10, right: 16, left: -12, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#526775" }} />
-                <YAxis tick={{ fontSize: 11, fill: "#526775" }} unit=" kWh" />
-                <Tooltip
-                  formatter={(v: unknown) => [`${v} kWh`, "Energy"]}
-                  contentStyle={{
-                    fontSize: "12px",
-                    borderRadius: "8px",
-                    borderColor: "#d9e2e6",
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-center">
+          <div className="min-w-0 flex-1 space-y-4">
+            {/* Row 1: Wait and charge */}
+            <div className="grid grid-cols-[116px_1fr_96px] items-center gap-3 sm:grid-cols-[124px_1fr_112px]">
+              <span className="text-[13px] font-medium text-[var(--text-primary)]">
+                Wait and charge
+              </span>
+              <div className="h-4 w-full overflow-hidden rounded-[4px] bg-[var(--surface-elevated)]">
+                <div
+                  className="h-full rounded-[4px] bg-[var(--text-secondary)] transition-all duration-200"
+                  style={{
+                    width: `${
+                      chargePlan?.feasible
+                        ? Math.max(8, Math.round((chargePlan.cost / maxComparisonCost) * 100))
+                        : 100
+                    }%`,
                   }}
                 />
-                <Bar dataKey="kwh" fill="#08776d" radius={[6, 6, 0, 0]} maxBarSize={64} />
-              </BarChart>
-            </ResponsiveContainer>
+              </div>
+              <div className="text-left tabular-nums">
+                <div className="text-[17px] font-semibold leading-[22px] text-[var(--text-primary)]">
+                  {chargePlan?.feasible ? formatInr(chargePlan.cost) : "Blocked"}
+                </div>
+                <div className="text-[12px] text-[var(--text-secondary)]">
+                  {chargePlan ? `${2 - chargePlan.missed} / 2 on time` : "—"}
+                </div>
+              </div>
+            </div>
+
+            {/* Row 2: Parcel transfer */}
+            <div className="grid grid-cols-[116px_1fr_96px] items-center gap-3 sm:grid-cols-[124px_1fr_112px]">
+              <span className="text-[13px] font-medium text-[var(--text-primary)]">
+                Parcel transfer
+              </span>
+              <div className="h-4 w-full overflow-hidden rounded-[4px] bg-[var(--surface-elevated)]">
+                <div
+                  className="h-full rounded-[4px] bg-[var(--brand-action)] transition-all duration-200"
+                  style={{
+                    width: `${
+                      relayPlan?.feasible
+                        ? Math.max(8, Math.round((relayPlan.cost / maxComparisonCost) * 100))
+                        : 100
+                    }%`,
+                  }}
+                />
+              </div>
+              <div className="text-left tabular-nums">
+                <div className="text-[17px] font-semibold leading-[22px] text-[var(--brand-pressed)]">
+                  {relayPlan?.feasible ? formatInr(relayPlan.cost) : "Blocked"}
+                </div>
+                <div className="text-[12px] text-[var(--text-secondary)]">
+                  {relayPlan ? `${2 - relayPlan.missed} / 2 on time` : "—"}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Business impact summary (`128:3009`) */}
+          <div className="w-full shrink-0 space-y-2 rounded-[8px] bg-[var(--surface-hover)] p-4 lg:w-[308px]">
+            <div className="text-[12px] font-medium uppercase tracking-[0.04em] text-[var(--brand-pressed)]">
+              {approvedPlan ? "APPROVED PLAN" : "RECOMMENDED"}
+            </div>
+            <div className="text-[17px] font-semibold text-[var(--text-primary)]">
+              {approvedPlan === "charge"
+                ? "Wait and charge"
+                : approvedPlan === "relay"
+                ? "Parcel transfer"
+                : recommendedLabel}
+            </div>
+            <p className="text-[13px] leading-[18px] text-[var(--text-primary)]">
+              {continuityEvaluation.recommendation === "relay"
+                ? "One more delivery is expected on time than with waiting to charge."
+                : continuityEvaluation.recommendation === "charge"
+                ? "With short charger queues, backup charging stays within the Order #1024 deadline."
+                : "No automatic plan satisfies deadline and battery reserve constraints."}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Open Incident Register + Parcel Custody Audit History (`128:3013`) */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        {/* Open Incident Register */}
+        <section className="space-y-2 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[17px] font-semibold text-[var(--text-primary)]">
+              Open incident register
+            </h2>
+            <StatusBadge tone={activeIncidentCount > 0 ? "warning" : "neutral"} showIcon={false}>
+              {activeIncidentCount > 0 ? `${activeIncidentCount} Active` : "Scenario record"}
+            </StatusBadge>
+          </div>
+          <p className="text-[12px] text-[var(--text-secondary)]">
+            Scenario record · Driver report does not verify charger availability.
+          </p>
+
+          <div className="overflow-hidden rounded-[8px] border border-[var(--border-subtle)]">
+            <div className="grid grid-cols-3 gap-2 bg-[var(--surface-secondary)] px-3 py-2 text-[12px] text-[var(--text-secondary)]">
+              <span>Incident</span>
+              <span>Affected delivery</span>
+              <span>Status</span>
+            </div>
+            {incidentState.reports.length === 0 ? (
+              <div className="grid grid-cols-3 gap-2 bg-white px-3 py-2.5 text-[13px] font-medium">
+                <span className="text-[var(--text-primary)]">Charger disruption</span>
+                <span className="text-[var(--text-primary)]">
+                  {CONTINUITY_SCENARIO_FACTS.senderId} · {CONTINUITY_SCENARIO_FACTS.orderId}
+                </span>
+                <span className="text-[var(--status-warning-text)]">Ready in scenario</span>
+              </div>
+            ) : (
+              <div className="divide-y divide-[var(--border-subtle)] bg-white">
+                {incidentState.reports.slice(0, 4).map((r) => (
+                  <div
+                    key={r.eventId}
+                    className="grid grid-cols-3 items-center gap-2 px-3 py-2.5 text-[13px] font-medium"
+                  >
+                    <span className="truncate text-[var(--text-primary)]" title={r.stationName}>
+                      {r.eventType === "failed"
+                        ? "Charger disruption"
+                        : r.eventType === "queue_delay"
+                        ? `Queue (+${r.queueDelayMin ?? 25}m)`
+                        : "Operational note"}
+                    </span>
+                    <span className="truncate text-[var(--text-primary)]">
+                      {r.driverId} · Order #1024
+                    </span>
+                    <span
+                      className={
+                        r.status === "resolved"
+                          ? "text-[var(--status-success-text)]"
+                          : "text-[var(--status-warning-text)]"
+                      }
+                    >
+                      {r.status === "resolved" ? "Resolved" : "Open"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </section>
 
-        <aside className="space-y-3 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 lg:col-span-5">
-          <div className="flex items-center justify-between">
+        {/* Parcel Custody Audit History */}
+        <section className="flex flex-col space-y-2 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="text-[17px] font-semibold text-[var(--text-primary)]">
-              Field Incidents &amp; Actions
+              Parcel custody audit history
             </h2>
-            <StatusBadge tone={activeIncidentCount > 0 ? "critical" : "success"}>
-              {activeIncidentCount > 0 ? `${activeIncidentCount} Active` : "None Open"}
-            </StatusBadge>
+            <span className="text-[12px] font-medium text-[var(--text-secondary)]">
+              {custodyBadgeLabel}
+            </span>
           </div>
+          <p className="text-[12px] text-[var(--text-secondary)]">
+            Order #1024 · Parcel reassignment
+            {approvedAtIst ? ` · Approved ${approvedAtIst} IST` : ""}
+          </p>
 
-          {incidentState.reports.length === 0 ? (
-            <div className="rounded-[8px] border border-dashed border-[var(--border-strong)] bg-[var(--surface-secondary)] p-4 text-[12px] text-[var(--text-secondary)]">
-              No field charger reports logged in this session yet. Switch to Driver mode to test QR
-              station reporting (`EVORA:CHARGER:CS-12`), or review operations directly in Fleet
-              Manager.
+          {custodyEvents.length === 0 ? (
+            <div className="flex flex-1 items-center justify-between gap-3 rounded-[8px] bg-[var(--surface-secondary)] p-3">
+              <div className="space-y-0.5">
+                <div className="text-[13px] font-medium text-[var(--text-primary)]">
+                  No confirmations recorded
+                </div>
+                <div className="text-[12px] text-[var(--text-secondary)]">
+                  Release and receipt will be recorded separately after approval.
+                </div>
+              </div>
+              <span className="shrink-0 text-[12px] text-[var(--text-secondary)]">
+                {custodyBadgeLabel}
+              </span>
             </div>
           ) : (
             <ul className="space-y-2">
-              {incidentState.reports.slice(0, 4).map((r) => (
+              {custodyEvents.map((ev) => (
                 <li
-                  key={r.eventId}
-                  className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] p-3 text-[12px]"
+                  key={ev.eventId}
+                  className="flex items-center justify-between gap-2 rounded-[8px] bg-[var(--surface-secondary)] px-3 py-2 text-[12px]"
                 >
-                  <div className="flex items-center justify-between gap-2 font-semibold text-[var(--text-primary)]">
-                    <span>{r.stationName}</span>
-                    <StatusBadge tone={r.status === "resolved" ? "success" : "critical"}>
-                      {r.status === "resolved" ? "Resolved" : r.eventType}
-                    </StatusBadge>
+                  <div>
+                    <div className="font-semibold text-[var(--text-primary)]">
+                      {ev.driverId} · {ev.action === "release" ? "Parcel Released" : "Parcel Accepted"}
+                    </div>
+                    <div className="text-[11px] text-[var(--text-secondary)]">
+                      {ev.sourceMethod} · {ev.parcelCode}
+                    </div>
                   </div>
-                  <div className="mt-1 text-[11px] text-[var(--text-secondary)]">
-                    Reported by {r.driverId} via {r.sourceMethod.replace("_", " ")} at{" "}
-                    {r.observedAtIst} IST
-                  </div>
+                  <span className="shrink-0 tabular-nums text-[12px] text-[var(--text-secondary)]">
+                    {ev.timestampIst} IST
+                  </span>
                 </li>
               ))}
             </ul>
           )}
-
-          <div className="flex flex-wrap gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => openManagerOps("/")}
-              className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-[8px] border border-[var(--border-strong)] bg-white px-3 text-[12px] font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-secondary)]"
-            >
-              <Truck className="h-3.5 w-3.5 text-[var(--brand-action)]" />
-              Command Center
-            </button>
-            <button
-              type="button"
-              onClick={() => openManagerOps("/analytics")}
-              className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-[8px] border border-[var(--border-strong)] bg-white px-3 text-[12px] font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-secondary)]"
-            >
-              Full Analytics
-            </button>
-          </div>
-        </aside>
+        </section>
       </div>
 
-      {/* Approved Recovery & Custody History */}
-      <CustodyTimeline
-        approvedPlan={approvedPlan}
-        custodyState={custodyState}
-        custodyEvents={custodyEvents}
-        approvedAtIst={approvedAtIst}
-      />
+      {/* Assumptions & Data-Source Disclosures (`128:3035`) */}
+      <section className="space-y-2 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4">
+        <button
+          type="button"
+          onClick={() => setCostAssumptionsOpen((o) => !o)}
+          className="flex w-full items-center justify-between text-left"
+        >
+          <span className="text-[13px] font-medium text-[var(--text-primary)]">
+            Cost assumptions
+          </span>
+          <span className="text-[16px] font-semibold text-[var(--text-secondary)]">
+            {costAssumptionsOpen ? "−" : "+"}
+          </span>
+        </button>
+        {costAssumptionsOpen && (
+          <p className="text-[13px] leading-[18px] text-[var(--text-secondary)]">
+            Same two deliveries (#1024 due 14:55 IST &amp; #1025-B due{" "}
+            {formatMinutesAfter1400(continuityEvaluation.due[1])} IST) in both plans. Scenario rates:
+            ₹{assumptions.energyRateInrPerKwh}/kWh at {Math.round(assumptions.chargerEfficiency * 100)}%
+            efficiency, ₹{assumptions.driverRateInrPerMin.toFixed(2)}/min driver time, ₹
+            {assumptions.transferHandlingInr} hub handling, ₹{assumptions.latePenaltyInr} modeled SLA
+            penalty.
+          </p>
+        )}
 
-      {/* Transparent Model & Data Limitations Disclosure */}
-      <details className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-3 text-[12px]">
-        <summary className="cursor-pointer font-semibold text-[var(--text-primary)]">
-          Data Sources, ML Proxy Bounds &amp; Scenario Limitations
-        </summary>
-        <div className="mt-2 space-y-1.5 leading-relaxed text-[var(--text-secondary)]">
-          <p>
-            <strong>Energy ML Model:</strong>{" "}
-            {modelInfo?.model ?? "Linear Regression"} trained on{" "}
-            {modelInfo?.vehicle_type ?? "Roewe E50"} passenger vehicle telemetry (MAE{" "}
-            {modelInfo?.metrics?.mae ?? 0.857} kWh, RMSE {modelInfo?.metrics?.rmse ?? 1.292} kWh, R²{" "}
-            {modelInfo?.metrics?.r2 ?? 0.817}). Because it is a passenger EV proxy (not validated on
-            Tata Ace EV LCV payloads), out-of-range routes remain marked Unverified and default to
-            conservative physics fallback.
+        <div className="h-px bg-[var(--border-subtle)]" />
+
+        <button
+          type="button"
+          onClick={() => setDataSourcesOpen((o) => !o)}
+          className="flex w-full items-center justify-between text-left"
+        >
+          <span className="text-[13px] font-medium text-[var(--text-primary)]">
+            Data sources and limitations
+          </span>
+          <span className="text-[16px] font-semibold text-[var(--text-secondary)]">
+            {dataSourcesOpen ? "−" : "+"}
+          </span>
+        </button>
+        {dataSourcesOpen && (
+          <p className="text-[13px] leading-[18px] text-[var(--text-secondary)]">
+            Source: Continuity scenario results alongside {batchAssigned}/{orders.length} dispatch
+            batch ({batchExpectedEnergy} kWh expected, {batchConservativeEnergy} kWh conservative;{" "}
+            {activeVans}/{vehicles.length} cohort vehicles). Energy ML reference:{" "}
+            {modelInfo?.model ?? "Linear Regression"} ({modelInfo?.vehicle_type ?? "Roewe E50"}, MAE{" "}
+            {modelInfo?.metrics?.mae ?? 0.857} kWh, R² {modelInfo?.metrics?.r2 ?? 0.817}). Incident and
+            custody records do not verify charger availability or physical delivery.
           </p>
-          <p>
-            <strong>Battery SOH &amp; Charger Status:</strong> Demo fleet SOH values represent
-            scenario assumptions (physical cell SOH is not measured here). Live OCPI charger bay
-            availability is unconfigured; regional POIs rely on static Open Charge Map / fixture
-            listings plus simulated driver QR incident reports.
-          </p>
-        </div>
-      </details>
+        )}
+      </section>
     </div>
   );
 }

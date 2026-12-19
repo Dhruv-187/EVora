@@ -1,5 +1,4 @@
-import { AlertCircle, CheckCircle2, Lock } from "lucide-react";
-import { StatusBadge } from "../../components/ui/StatusBadge";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { formatMinutesAfter1400 } from "./scenario";
 import type {
   ContinuityCostAssumptions,
@@ -25,8 +24,8 @@ export interface PlanComparisonProps {
 }
 
 /**
- * Side-by-side Continuity recovery decision cards comparing "Wait & charge" vs "Transfer at hub"
- * on the exact same two-order, two-vehicle snapshot.
+ * Approved Figma `Compare recovery plans` decision panel (`128:2819`) comparing
+ * Wait and charge vs Parcel transfer on the exact same two-order, two-vehicle scenario.
  */
 export function PlanComparison({
   evaluation,
@@ -36,204 +35,245 @@ export function PlanComparison({
   onApprovePlan,
   onGoToDriver,
 }: PlanComparisonProps) {
+  const chargePlan = evaluation.plans.find((p) => p.id === "charge");
+  const relayPlan = evaluation.plans.find((p) => p.id === "relay");
   const recommendation = evaluation.recommendation;
+  const activeRecId: ContinuityPlanId | null = approvedPlan ?? recommendation;
+
+  const costDiff =
+    chargePlan?.feasible && relayPlan?.feasible
+      ? Math.round((chargePlan.cost - relayPlan.cost) * 100) / 100
+      : null;
+
+  const chargeOnTimeText = chargePlan
+    ? chargePlan.feasible
+      ? `${2 - chargePlan.missed} / 2`
+      : "Blocked"
+    : "—";
+  const relayOnTimeText = relayPlan
+    ? relayPlan.feasible
+      ? `${2 - relayPlan.missed} / 2`
+      : "Blocked"
+    : "—";
+
+  const recHeadline =
+    activeRecId === "relay"
+      ? "Parcel transfer"
+      : activeRecId === "charge"
+      ? "Wait and charge"
+      : "Manual escalation";
+
+  const recRationale =
+    activeRecId === "relay"
+      ? "Transfer is expected to keep both deliveries on time. Waiting to charge puts one at risk."
+      : activeRecId === "charge"
+      ? "Low charger queue keeps Order #1024 on time via backup CS-09 without cargo transfer."
+      : `No plan meets deadline & reserve under current parameters (${scenario.soc}% EV-12 SOC, ${scenario.weight} kg cargo).`;
+
+  const failureNotes = [
+    ...(chargePlan?.failures ?? []).map((f) => `Wait & charge: ${f}`),
+    ...(relayPlan?.failures ?? []).map((f) => `Parcel transfer: ${f}`),
+  ];
 
   return (
-    <div className="space-y-3">
-      <div className="grid gap-3 md:grid-cols-2">
-        {evaluation.plans.map((plan) => {
-          const isCharge = plan.id === "charge";
-          const isRec = recommendation === plan.id;
-          const isApproved = approvedPlan === plan.id;
-          const isOnTimeAndFeasible = plan.feasible && plan.missed === 0;
+    <div className="flex flex-col justify-between gap-4 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5">
+      <div className="space-y-4">
+        <div className="space-y-1">
+          <h2 className="text-[17px] font-semibold text-[var(--text-primary)]">
+            Compare recovery plans
+          </h2>
+          <p className="text-[12px] text-[var(--text-secondary)]">
+            Scenario results for the same two deliveries
+          </p>
+        </div>
 
-          return (
-            <article
-              key={plan.id}
-              className={`flex flex-col justify-between rounded-[10px] p-4 transition-colors ${
-                isApproved
-                  ? "border-2 border-[var(--brand-action)] bg-[var(--brand-selected)]"
-                  : isRec
-                  ? "border-2 border-[var(--brand-action)] bg-[#f4fbf9]"
-                  : "border border-[var(--border-subtle)] bg-[var(--surface-card)]"
+        {/* Scenario Result Matrix (`128:2822`) */}
+        <div className="overflow-hidden rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)]">
+          {/* Header Row */}
+          <div className="grid grid-cols-[1.2fr_1fr_1fr] items-center gap-2 bg-[var(--surface-elevated)] px-3 py-3 text-[12px]">
+            <span className="text-[var(--text-secondary)]">Scenario metric</span>
+            <span
+              className={`font-medium ${
+                activeRecId === "charge"
+                  ? "text-[var(--brand-pressed)]"
+                  : "text-[var(--text-primary)]"
               }`}
             >
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h4 className="text-[16px] font-semibold text-[var(--text-primary)]">
-                    {isCharge ? "Wait & charge" : "Transfer shipment at hub"}
-                  </h4>
-                  <div className="flex items-center gap-1.5">
-                    {isApproved && (
-                      <StatusBadge tone="success">
-                        <Lock className="h-3 w-3 hidden" />
-                        Approved
-                      </StatusBadge>
-                    )}
-                    {!isApproved && isRec && <StatusBadge tone="brand">Recommended</StatusBadge>}
-                    {!isRec && !isOnTimeAndFeasible && (
-                      <StatusBadge tone={plan.feasible ? "warning" : "critical"}>
-                        {!plan.feasible ? "Blocked" : "Late SLA"}
-                      </StatusBadge>
-                    )}
-                  </div>
-                </div>
+              Wait and charge
+            </span>
+            <span
+              className={`font-medium ${
+                activeRecId === "relay" || activeRecId === null
+                  ? "text-[var(--brand-pressed)]"
+                  : "text-[var(--text-primary)]"
+              }`}
+            >
+              Parcel transfer
+            </span>
+          </div>
 
-                <div className="mt-2 flex items-baseline gap-2 tabular-nums">
-                  <span
-                    className={`text-[28px] font-bold tracking-[-0.02em] ${
-                      isOnTimeAndFeasible
-                        ? "text-[var(--status-success-text)]"
-                        : "text-[var(--status-critical-text)]"
-                    }`}
-                  >
-                    {plan.feasible ? `${2 - plan.missed}/2` : "Blocked"}
-                  </span>
-                  <span className="text-[12px] text-[var(--text-secondary)]">
-                    orders on time (same snapshot)
-                  </span>
-                </div>
+          <div className="divide-y divide-[var(--border-subtle)] tabular-nums">
+            {/* Expected on time (highlighted #e8f6f5 row matching Figma `128:2830`) */}
+            <div className="grid grid-cols-[1.2fr_1fr_1fr] items-center gap-2 bg-[var(--surface-hover)] px-3 py-3.5">
+              <span className="text-[13px] font-medium text-[var(--text-primary)]">
+                Expected on time
+              </span>
+              <span
+                className={`text-[17px] font-semibold ${
+                  chargePlan && chargePlan.feasible && chargePlan.missed === 0
+                    ? "text-[var(--brand-pressed)]"
+                    : "text-[var(--text-primary)]"
+                }`}
+              >
+                {chargeOnTimeText}
+              </span>
+              <span
+                className={`text-[17px] font-semibold ${
+                  relayPlan && relayPlan.feasible && relayPlan.missed === 0
+                    ? "text-[var(--brand-pressed)]"
+                    : "text-[var(--status-critical-text)]"
+                }`}
+              >
+                {relayOnTimeText}
+              </span>
+            </div>
 
-                <dl className="mt-3 divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)] text-[12px] tabular-nums">
-                  <div className="flex items-center justify-between gap-2 py-2">
-                    <dt className="text-[var(--text-secondary)]">Urgent #1024 ETA (due 14:55)</dt>
-                    <dd
-                      className={`font-semibold ${
-                        plan.eta[0] > evaluation.due[0]
-                          ? "text-[var(--status-critical-text)]"
-                          : "text-[var(--text-primary)]"
-                      }`}
-                    >
-                      {formatMinutesAfter1400(plan.eta[0])} IST
-                      {plan.eta[0] > evaluation.due[0] ? " (Late)" : ""}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 py-2">
-                    <dt className="text-[var(--text-secondary)]">EV-12 own order ETA (due 15:15)</dt>
-                    <dd
-                      className={`font-semibold ${
-                        plan.eta[1] > evaluation.due[1]
-                          ? "text-[var(--status-critical-text)]"
-                          : "text-[var(--text-primary)]"
-                      }`}
-                    >
-                      {formatMinutesAfter1400(plan.eta[1])} IST
-                      {plan.eta[1] > evaluation.due[1] ? " (Late)" : ""}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 py-2">
-                    <dt className="text-[var(--text-secondary)]">Return SOC · EV-07 (min 10%)</dt>
-                    <dd
-                      className={`font-semibold ${
-                        plan.ends[0] < 10
-                          ? "text-[var(--status-critical-text)]"
-                          : "text-[var(--text-primary)]"
-                      }`}
-                    >
-                      {plan.ends[0]}%
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 py-2">
-                    <dt className="text-[var(--text-secondary)]">Return SOC · EV-12 (min 10%)</dt>
-                    <dd
-                      className={`font-semibold ${
-                        plan.ends[1] < 10
-                          ? "text-[var(--status-critical-text)]"
-                          : "text-[var(--text-primary)]"
-                      }`}
-                    >
-                      {plan.ends[1]}%
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 py-2">
-                    <dt className="text-[var(--text-secondary)]">Replenished / leg energy</dt>
-                    <dd className="font-semibold text-[var(--text-primary)]">{plan.energy} kWh</dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 py-2">
-                    <dt className="text-[var(--text-secondary)]">Combined driver time</dt>
-                    <dd className="font-semibold text-[var(--text-primary)]">
-                      {plan.driverMinutes} min
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 py-2">
-                    <dt className="text-[var(--text-secondary)]">
-                      Projected scenario cost (assumed)
-                    </dt>
-                    <dd className="font-bold text-[var(--text-primary)]">
-                      {plan.feasible ? formatInr(plan.cost) : "—"}
-                    </dd>
-                  </div>
-                </dl>
+            {/* Order #1024 ETA */}
+            <div className="grid grid-cols-[1.2fr_1fr_1fr] items-center gap-2 px-3 py-3 text-[13px]">
+              <span className="font-medium text-[var(--text-primary)]">Order #1024 ETA</span>
+              <span
+                className={
+                  chargePlan && chargePlan.eta[0] > evaluation.due[0]
+                    ? "font-medium text-[var(--status-critical-text)]"
+                    : "text-[var(--text-primary)]"
+                }
+              >
+                {chargePlan ? `${formatMinutesAfter1400(chargePlan.eta[0])} IST` : "—"}
+              </span>
+              <span
+                className={
+                  relayPlan && relayPlan.eta[0] <= evaluation.due[0]
+                    ? "font-medium text-[var(--brand-pressed)]"
+                    : "text-[var(--text-primary)]"
+                }
+              >
+                {relayPlan && relayPlan.feasible
+                  ? `${formatMinutesAfter1400(relayPlan.eta[0])} IST`
+                  : "Blocked"}
+              </span>
+            </div>
 
-                {plan.failures.length > 0 && (
-                  <ul className="mt-2 space-y-1">
-                    {plan.failures.map((msg) => (
-                      <li
-                        key={msg}
-                        className="flex items-start gap-1.5 rounded-[6px] bg-[var(--status-critical-surface)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--status-critical-text)]"
-                      >
-                        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span>{msg}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+            {/* Scenario Energy */}
+            <div className="grid grid-cols-[1.2fr_1fr_1fr] items-center gap-2 px-3 py-3 text-[13px]">
+              <span className="font-medium text-[var(--text-primary)]">Modeled energy</span>
+              <span className="text-[var(--text-secondary)]">
+                {chargePlan ? `${chargePlan.energy} kWh` : "—"}
+              </span>
+              <span className="text-[var(--text-secondary)]">
+                {relayPlan ? `${relayPlan.energy} kWh` : "—"}
+              </span>
+            </div>
+
+            {/* Modeled Cost */}
+            <div className="grid grid-cols-[1.2fr_1fr_1fr] items-center gap-2 px-3 py-3.5 text-[13px]">
+              <span className="font-medium text-[var(--text-primary)]">Modeled cost</span>
+              <span className="font-medium text-[var(--text-primary)]">
+                {chargePlan?.feasible ? formatInr(chargePlan.cost) : "—"}
+              </span>
+              <span className="font-medium text-[var(--brand-pressed)]">
+                {relayPlan?.feasible ? formatInr(relayPlan.cost) : "—"}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Recommended Plan Callout (`128:2850`) */}
+        <div className="space-y-2 rounded-[8px] bg-[var(--surface-hover)] p-4">
+          <div className="text-[12px] font-medium uppercase tracking-[0.04em] text-[var(--brand-pressed)]">
+            {approvedPlan ? "APPROVED RECOVERY" : "RECOMMENDED"}
+          </div>
+          <div className="text-[17px] font-semibold text-[var(--text-primary)]">{recHeadline}</div>
+          <p className="text-[13px] leading-[18px] text-[var(--text-primary)]">{recRationale}</p>
+          {costDiff !== null && activeRecId === "relay" && costDiff > 0 && (
+            <>
+              <div className="h-px bg-[var(--border-subtle)]" />
+              <div className="flex items-baseline gap-2 pt-0.5 tabular-nums">
+                <span className="text-[17px] font-semibold text-[var(--brand-pressed)]">
+                  {formatInr(costDiff)}
+                </span>
+                <span className="text-[12px] text-[var(--text-secondary)]">lower modeled cost</span>
               </div>
-
-              <div className="mt-3 pt-2">
-                {!approvedPlan && isRec && (
-                  <button
-                    type="button"
-                    onClick={() => onApprovePlan(plan.id)}
-                    className="touch-target inline-flex w-full items-center justify-center gap-2 rounded-[8px] bg-[var(--brand-action)] px-4 text-[13px] font-semibold text-white hover:bg-[var(--brand-hover)]"
-                  >
-                    <CheckCircle2 className="h-4 w-4" />
-                    Approve {isCharge ? "Wait & charge" : "Transfer"} plan
-                  </button>
-                )}
-                {isApproved && onGoToDriver && (
-                  <button
-                    type="button"
-                    onClick={onGoToDriver}
-                    className="touch-target inline-flex w-full items-center justify-center gap-2 rounded-[8px] bg-[var(--brand-action)] px-4 text-[13px] font-semibold text-white hover:bg-[var(--brand-hover)]"
-                  >
-                    Open Driver handoff instructions
-                  </button>
-                )}
+            </>
+          )}
+          {costDiff !== null && activeRecId === "charge" && costDiff < 0 && (
+            <>
+              <div className="h-px bg-[var(--border-subtle)]" />
+              <div className="flex items-baseline gap-2 pt-0.5 tabular-nums">
+                <span className="text-[17px] font-semibold text-[var(--brand-pressed)]">
+                  {formatInr(Math.abs(costDiff))}
+                </span>
+                <span className="text-[12px] text-[var(--text-secondary)]">lower modeled cost</span>
               </div>
-            </article>
-          );
-        })}
+            </>
+          )}
+        </div>
+
+        {failureNotes.length > 0 && (
+          <ul className="space-y-1.5">
+            {failureNotes.map((msg) => (
+              <li
+                key={msg}
+                className="flex items-start gap-1.5 rounded-[6px] bg-[var(--status-critical-surface)] px-3 py-2 text-[12px] font-medium text-[var(--status-critical-text)]"
+              >
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{msg}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
-      {/* Explicit scenario check & escalation notice */}
-      {!recommendation && !approvedPlan && (
-        <div
-          role="alert"
-          className="rounded-[8px] border border-[#f3d19e] bg-[var(--status-warning-surface)] px-3.5 py-2.5 text-[12px] font-medium text-[var(--status-warning-text)]"
-        >
-          No verified on-time candidate available under current scenario parameters ({scenario.soc}%
-          EV-12 SOC, {scenario.weight} kg cargo, {scenario.queue} min queue). Escalate to fleet
-          dispatch; approval is intentionally blocked until a safe on-time option exists.
-        </div>
-      )}
+      {/* Primary Approval Action (`128:2859`) */}
+      <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
+        {!approvedPlan && recommendation ? (
+          <button
+            type="button"
+            onClick={() => onApprovePlan(recommendation)}
+            className="touch-target inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[6px] bg-[var(--brand-action)] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--brand-hover)]"
+          >
+            <CheckCircle2 className="h-4 w-4" />
+            Approve recovery
+          </button>
+        ) : approvedPlan && onGoToDriver ? (
+          <button
+            type="button"
+            onClick={onGoToDriver}
+            className="touch-target inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[6px] bg-[var(--brand-action)] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--brand-hover)]"
+          >
+            Open Driver handoff instructions
+          </button>
+        ) : null}
 
-      <details className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-3.5 py-2.5 text-[12px]">
-        <summary className="cursor-pointer font-semibold text-[var(--text-primary)]">
-          Scenario feasibility checks &amp; transparent cost assumptions
-        </summary>
-        <p className="mt-2 leading-relaxed text-[var(--text-secondary)]">
-          Direct no-charge attempt requires 5.2 kWh including safe return and is{" "}
-          <strong>{evaluation.directSafe ? "Feasible" : "Unsafe (breaches 10% reserve floor)"}</strong>.
-          Third vehicle EV-16 candidate status: <strong>{evaluation.candidateC}</strong>. Assumed
-          scenario rates (not actual DISCOM tariffs or live CPO invoices): ₹
-          {assumptions.energyRateInrPerKwh}/kWh grid energy at{" "}
-          {Math.round(assumptions.chargerEfficiency * 100)}% charger efficiency, ₹
-          {assumptions.driverRateInrPerMin.toFixed(2)}/min driver time, ₹
-          {assumptions.transferHandlingInr} hub handling, ₹{assumptions.latePenaltyInr} per late
-          order. Energy stress ({scenario.energyFactor}×) scales fixture leg energy cleanly once.
+        <p className="text-[12px] text-[var(--text-secondary)]">
+          Demo approval starts custody. It does not confirm transfer or delivery.
         </p>
-      </details>
+
+        {/* Transparent Scenario Rates Disclosure */}
+        <details className="pt-1 text-[12px] text-[var(--text-secondary)]">
+          <summary className="cursor-pointer font-medium hover:text-[var(--text-primary)]">
+            View assumed costs &amp; reserve checks
+          </summary>
+          <p className="mt-1.5 leading-relaxed">
+            Direct no-charge attempt (5.2 kWh) is{" "}
+            <strong>{evaluation.directSafe ? "Feasible" : "Unsafe (breaches 10% floor)"}</strong>.
+            Third candidate EV-16: <strong>{evaluation.candidateC}</strong>. Rates: ₹
+            {assumptions.energyRateInrPerKwh}/kWh at {Math.round(assumptions.chargerEfficiency * 100)}%
+            efficiency, ₹{assumptions.driverRateInrPerMin.toFixed(2)}/min driver time, ₹
+            {assumptions.transferHandlingInr} hub handling, ₹{assumptions.latePenaltyInr} late
+            penalty.
+          </p>
+        </details>
+      </div>
     </div>
   );
 }

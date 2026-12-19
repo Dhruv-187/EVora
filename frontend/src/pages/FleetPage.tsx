@@ -657,9 +657,9 @@ export function FleetPage() {
       {/* TAB 2: Battery Analysis (6 clean string-backed inputs + 1 Analyze Battery button) */}
       {activeTab === "battery" && (
         <div className="space-y-4">
-          <div className="grid gap-4 lg:grid-cols-12">
+          <div className="grid min-w-0 gap-4 lg:grid-cols-12">
             {/* Left 6 Inputs Form */}
-            <div className="space-y-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 lg:col-span-5">
+            <div className="min-w-0 space-y-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 lg:col-span-5">
               <div className="flex items-center justify-between">
                 <h3 className="text-[17px] font-semibold text-[var(--text-primary)]">
                   Battery Inputs
@@ -678,7 +678,7 @@ export function FleetPage() {
                       setCapStr(sanitizeDecimalText(e.target.value));
                       setFieldErrors((prev) => ({ ...prev, cap: "" }));
                     }}
-                    className="mt-1 h-9 w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 text-[13px] font-medium"
+                    className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 text-[13px] font-medium sm:min-h-[36px]"
                   />
                   {fieldErrors.cap && <span className="text-[11px] text-[var(--status-critical-text)]">{fieldErrors.cap}</span>}
                 </label>
@@ -693,7 +693,7 @@ export function FleetPage() {
                       setSocStr(sanitizeDecimalText(e.target.value));
                       setFieldErrors((prev) => ({ ...prev, soc: "" }));
                     }}
-                    className="mt-1 h-9 w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 text-[13px] font-medium"
+                    className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 text-[13px] font-medium sm:min-h-[36px]"
                   />
                   {fieldErrors.soc && <span className="text-[11px] text-[var(--status-critical-text)]">{fieldErrors.soc}</span>}
                 </label>
@@ -708,7 +708,7 @@ export function FleetPage() {
                       setSohStr(sanitizeDecimalText(e.target.value));
                       setFieldErrors((prev) => ({ ...prev, soh: "" }));
                     }}
-                    className="mt-1 h-9 w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 text-[13px] font-medium"
+                    className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 text-[13px] font-medium sm:min-h-[36px]"
                   />
                   {fieldErrors.soh && <span className="text-[11px] text-[var(--status-critical-text)]">{fieldErrors.soh}</span>}
                 </label>
@@ -723,7 +723,7 @@ export function FleetPage() {
                       setReserveStr(sanitizeDecimalText(e.target.value));
                       setFieldErrors((prev) => ({ ...prev, res: "" }));
                     }}
-                    className="mt-1 h-9 w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 text-[13px] font-medium"
+                    className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 text-[13px] font-medium sm:min-h-[36px]"
                   />
                   {fieldErrors.res && <span className="text-[11px] text-[var(--status-critical-text)]">{fieldErrors.res}</span>}
                 </label>
@@ -738,7 +738,7 @@ export function FleetPage() {
                       setDistStr(sanitizeDecimalText(e.target.value));
                       setFieldErrors((prev) => ({ ...prev, dist: "" }));
                     }}
-                    className="mt-1 h-9 w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 text-[13px] font-medium"
+                    className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 text-[13px] font-medium sm:min-h-[36px]"
                   />
                   {fieldErrors.dist && <span className="text-[11px] text-[var(--status-critical-text)]">{fieldErrors.dist}</span>}
                 </label>
@@ -753,21 +753,22 @@ export function FleetPage() {
                       setDurStr(sanitizeDecimalText(e.target.value));
                       setFieldErrors((prev) => ({ ...prev, dur: "" }));
                     }}
-                    className="mt-1 h-9 w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 text-[13px] font-medium"
+                    className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 text-[13px] font-medium sm:min-h-[36px]"
                   />
                   {fieldErrors.dur && <span className="text-[11px] text-[var(--status-critical-text)]">{fieldErrors.dur}</span>}
                 </label>
               </div>
 
               <div className="rounded-[6px] bg-[var(--status-warning-surface)] px-3 py-2 text-[11px] text-[var(--status-warning-text)]">
-                Measured battery health (SOH): <strong>Not measured</strong>. Assumed SOH is scenario-only.
+                Measured battery health (SOH): <strong>Not measured</strong>. Assumed SOH is{" "}
+                <span className="whitespace-nowrap font-medium">scenario-only.</span>
               </div>
 
               <button
                 type="button"
                 disabled={batteryLoading}
                 onClick={() => void executeBatteryAnalysis()}
-                className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-[6px] bg-[var(--brand-action)] text-[13px] font-semibold text-white hover:bg-[var(--brand-hover)] disabled:opacity-60"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[6px] bg-[var(--brand-action)] text-[13px] font-semibold text-white transition-colors duration-150 hover:bg-[var(--brand-hover)] disabled:opacity-60 sm:min-h-[36px]"
               >
                 <RefreshCw className={`h-4 w-4 ${batteryLoading ? "animate-spin" : ""}`} />
                 {batteryLoading ? "Analyzing…" : "Analyze Battery"}
@@ -781,7 +782,7 @@ export function FleetPage() {
             </div>
 
             {/* Right Prominent Results Panel */}
-            <div className="space-y-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 lg:col-span-7">
+            <div className="min-w-0 space-y-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 lg:col-span-7">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-[17px] font-semibold text-[var(--text-primary)]">
@@ -806,20 +807,31 @@ export function FleetPage() {
                 )}
               </div>
 
-              {/* Capacity Bar */}
-              <div className="flex h-4 w-full overflow-hidden rounded-[6px] bg-[var(--surface-application)]">
+              {/* Capacity Bar with Explicit Reserve & SOC Labels */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] font-medium text-[var(--text-secondary)] tabular-nums">
+                  <span>Reserve floor: <strong>{parsedPreview.res}%</strong></span>
+                  <span>Current SOC: <strong className="text-[var(--brand-action)]">{parsedPreview.soc}%</strong></span>
+                  <span>100% pack</span>
+                </div>
                 <div
-                  className="h-full bg-[var(--status-warning)]"
-                  style={{ width: `${Math.min(100, Math.max(0, parsedPreview.res))}%` }}
-                  title={`Reserve floor ${parsedPreview.res}%`}
-                />
-                <div
-                  className="h-full bg-[var(--brand-action)]"
-                  style={{
-                    width: `${Math.max(0, Math.min(100 - parsedPreview.res, parsedPreview.soc - parsedPreview.res))}%`,
-                  }}
-                  title="Available battery energy"
-                />
+                  role="img"
+                  aria-label={`Battery capacity bar showing ${parsedPreview.res}% reserve floor and ${parsedPreview.soc}% current SOC`}
+                  className="flex h-3.5 w-full overflow-hidden rounded-[6px] bg-[var(--surface-application)]"
+                >
+                  <div
+                    className="h-full bg-[var(--status-warning)]"
+                    style={{ width: `${Math.min(100, Math.max(0, parsedPreview.res))}%` }}
+                    title={`Reserve floor ${parsedPreview.res}%`}
+                  />
+                  <div
+                    className="h-full bg-[var(--brand-action)]"
+                    style={{
+                      width: `${Math.max(0, Math.min(100 - parsedPreview.res, parsedPreview.soc - parsedPreview.res))}%`,
+                    }}
+                    title="Available battery energy above reserve"
+                  />
+                </div>
               </div>
 
               {batteryResult ? (

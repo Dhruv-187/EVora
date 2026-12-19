@@ -19,7 +19,7 @@ export function VehicleInspectionDrawer() {
   const isEv07 = selectedVehicle.vehicle_id === "EV-07";
 
   return (
-    <div className="fixed inset-y-0 right-0 z-40 flex w-full max-w-[390px] flex-col border-l border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-2xl">
+    <div className="fixed inset-y-0 right-0 z-[1150] flex w-full max-w-[390px] flex-col border-l border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-2xl">
       <div className="flex items-start justify-between border-b border-[var(--border-subtle)] px-5 py-4">
         <div>
           <div className="flex items-center gap-2">

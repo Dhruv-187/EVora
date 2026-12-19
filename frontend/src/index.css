@@ -40,3 +40,25 @@ body,
   background: transparent;
   border: none;
 }
+
+@keyframes evoraRingPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.22);
+    opacity: 0.25;
+  }
+}
+
+.evora-pulse-ring {
+  animation: evoraRingPulse 2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .evora-pulse-ring {
+    animation: none !important;
+  }
+}

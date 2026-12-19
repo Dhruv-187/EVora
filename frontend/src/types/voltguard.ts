@@ -1,7 +1,10 @@
 export type ProvenanceSource =
   | "Measured"
+  | "Measured SOH"
+  | "Estimated SOH"
   | "Historical Replay"
   | "Predicted — ML"
+  | "Conformal Upper Bound"
   | "Predicted — Vehicle History"
   | "Predicted — Physics"
   | "Listed"

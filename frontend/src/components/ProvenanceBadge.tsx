@@ -5,10 +5,22 @@ const PROVENANCE_META: Record<
   { bg: string; text: string; border: string; tooltip: string }
 > = {
   Measured: {
-    bg: "bg-[#e8f6f5]",
-    text: "text-[#087f7b]",
-    border: "border-[#b5e4e1]",
+    bg: "bg-[#ecfdf3]",
+    text: "text-[#067647]",
+    border: "border-[#abefc6]",
     tooltip: "Recorded value from hardware or verified telemetry dataset.",
+  },
+  "Measured SOH": {
+    bg: "bg-[#ecfdf3]",
+    text: "text-[#067647]",
+    border: "border-[#abefc6]",
+    tooltip: "Battery State of Health verified via diagnostic capacity/impedance measurement.",
+  },
+  "Estimated SOH": {
+    bg: "bg-[#fffaeb]",
+    text: "text-[#92400e]",
+    border: "border-[#fedf89]",
+    tooltip: "Modeled lithium-ion aging degradation estimate; not a cell-level physical test.",
   },
   "Historical Replay": {
     bg: "bg-[#f8fafc]",
@@ -17,10 +29,16 @@ const PROVENANCE_META: Record<
     tooltip: "Replayed historical log timestamps; not real-time vehicle tracking.",
   },
   "Predicted — ML": {
-    bg: "bg-[#f8fafc]",
-    text: "text-[#0f1f2b]",
-    border: "border-[#e3e8ed]",
-    tooltip: "Predicted by FastAPI Linear Regression energy model within training bounds.",
+    bg: "bg-[#eaf6f3]",
+    text: "text-[#087f7b]",
+    border: "border-[#b2ddda]",
+    tooltip: "Predicted by trained EVora ML energy model within calibration/training bounds.",
+  },
+  "Conformal Upper Bound": {
+    bg: "bg-[#eff4ff]",
+    text: "text-[#1d4ed8]",
+    border: "border-[#c7d7fe]",
+    tooltip: "Split-Conformal Quantile XGBoost conservative upper energy bound.",
   },
   "Predicted — Vehicle History": {
     bg: "bg-[#f8fafc]",

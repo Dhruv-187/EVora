@@ -14,6 +14,7 @@ import {
   Search,
   Sparkles,
 } from "lucide-react";
+import { isTrainedMlSource } from "../api/optimization";
 import { NagpurMap } from "../components/NagpurMap";
 import { ProvenanceBadge } from "../components/ProvenanceBadge";
 import { useAppState } from "../context/AppStateContext";
@@ -95,7 +96,7 @@ export function CommandCenterPage() {
       ? 10.1
       : 10.1;
   const energySourceLabel =
-    activeOpt?.energy_source === "trained_ml_model" ? "Predicted — ML" : "Predicted — Physics";
+    isTrainedMlSource(activeOpt?.energy_source) ? "Predicted — ML" : "Predicted — Physics";
   const riskCount =
     (diversionApprovedToCs09 || recoveryPlanApplied ? 0 : 1) +
     (order1025Approved ? 1 : 2);
@@ -127,26 +128,38 @@ export function CommandCenterPage() {
       {/* Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[29px] font-semibold leading-[36px] text-[var(--text-primary)]">
+          <h1 className="text-[28px] font-semibold leading-[36px] tracking-[-0.02em] text-[var(--text-primary)]">
             Command Center
           </h1>
           <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
             EVora Central Operations · Nagpur Hub · Updated {lastUpdatedIst} IST
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setDarkMapMode((d) => !d)}
+            className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-[6px] border px-3 text-[12px] font-medium transition-colors ${
+              darkMapMode
+                ? "border-[var(--brand-action)] bg-[var(--surface-sidebar)] text-white"
+                : "border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5" />
+            Control Room
+          </button>
           <button
             type="button"
             onClick={() => navigate("/resilience")}
-            className="inline-flex h-9 items-center gap-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface-card)] px-3 text-[12px] font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)]"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface-card)] px-3 text-[12px] font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-secondary)]"
           >
-            <FlaskConical className="h-3.5 w-3.5" />
-            Simulate Outage
+            <FlaskConical className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+            Run Disruption Simulation
           </button>
           <button
             type="button"
             onClick={() => setActiveModal("optimize")}
-            className="inline-flex h-9 items-center gap-2 rounded-[6px] bg-[var(--brand-action)] px-3.5 text-[12px] font-semibold text-white hover:bg-[var(--brand-hover)]"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[6px] bg-[var(--brand-action)] px-3.5 text-[12px] font-semibold text-white hover:bg-[var(--brand-hover)]"
           >
             <Sparkles className="h-3.5 w-3.5" />
             Optimize Fleet
@@ -219,10 +232,10 @@ export function CommandCenterPage() {
             </button>
             <button
               type="button"
-              onClick={() => navigate("/analytics")}
-              className="rounded-[6px] bg-[var(--brand-action)] px-2.5 py-1 text-[11px] font-semibold text-white"
+              onClick={() => navigate("/resilience?view=continuity")}
+              className="rounded-[6px] bg-[var(--brand-action)] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[var(--brand-hover)]"
             >
-              Analytics Outcome
+              Review Continuity
             </button>
           </div>
         </div>
@@ -233,70 +246,55 @@ export function CommandCenterPage() {
         <button
           type="button"
           onClick={() => navigate("/fleet")}
-          className="flex h-[96px] flex-col justify-between rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-2.5 text-left transition-colors hover:border-[var(--border-strong)]"
+          className="flex flex-col justify-between gap-2 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-5 py-4 text-left transition-colors duration-150 hover:border-[var(--border-strong)]"
         >
-          <span className="text-[13px] font-semibold text-[var(--text-primary)]">Active Fleet Cohort</span>
+          <span className="text-[13px] font-medium text-[var(--text-primary)]">Active vehicles</span>
           <div className="flex items-baseline gap-1.5 tabular-nums">
-            <span className="text-[28px] font-semibold leading-[33px] text-[var(--text-primary)]">
+            <span className="text-[28px] font-semibold leading-[33px] tracking-[-0.02em] text-[var(--text-primary)]">
               {vehicles.filter((v) => v.status !== "Available").length}
             </span>
-            <span className="text-[12px] font-medium text-[var(--text-muted)]">
-              / {vehicles.length} · Nagpur cohort
+            <span className="text-[12px] font-medium text-[var(--text-secondary)]">
+              / {vehicles.length}
             </span>
           </div>
-          <div>
-            <span className="text-[11px] text-[var(--text-secondary)]">75% shift utilization</span>
-            <div className="mt-1 flex gap-0.5">
-              {Array.from({ length: 12 }).map((_, i) => (
-                <span
-                  key={i}
-                  className={`h-1 flex-1 rounded-[2px] ${
-                    i < 9 ? "bg-[var(--brand-primary)]" : "bg-[var(--surface-elevated)]"
-                  }`}
-                />
-              ))}
-            </div>
-          </div>
+          <span className="text-[12px] text-[var(--text-secondary)]">
+            {Math.round((vehicles.filter((v) => v.status !== "Available").length / Math.max(1, vehicles.length)) * 100)}% cohort utilization
+          </span>
         </button>
 
         <button
           type="button"
           onClick={() => navigate("/dispatch")}
-          className="flex h-[96px] flex-col justify-between rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-2.5 text-left transition-colors hover:border-[var(--border-strong)]"
+          className="flex flex-col justify-between gap-2 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-5 py-4 text-left transition-colors duration-150 hover:border-[var(--border-strong)]"
         >
-          <span className="text-[13px] font-semibold text-[var(--text-primary)]">Delivery Progress</span>
+          <span className="text-[13px] font-medium text-[var(--text-primary)]">Delivery progress</span>
           <div className="flex items-baseline gap-1.5 tabular-nums">
-            <span className="text-[28px] font-semibold leading-[33px] text-[var(--text-primary)]">
+            <span className="text-[28px] font-semibold leading-[33px] tracking-[-0.02em] text-[var(--text-primary)]">
               48
             </span>
-            <span className="text-[12px] font-medium text-[var(--text-muted)]">/ 64 · Shift demo</span>
+            <span className="text-[12px] font-medium text-[var(--text-secondary)]">/ 64</span>
           </div>
-          <div>
-            <span className="text-[11px] text-[var(--text-secondary)]">16 remaining in day plan</span>
-            <div className="mt-1 flex h-1 w-full overflow-hidden rounded-[2px] bg-[var(--surface-elevated)]">
-              <div className="h-full w-3/4 bg-[var(--status-information)]" />
-            </div>
-          </div>
+          <span className="text-[12px] text-[var(--text-secondary)]">16 remaining (shift demo)</span>
         </button>
 
         <button
           type="button"
-          onClick={() => navigate("/analytics")}
-          className="flex h-[96px] flex-col justify-between rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-2.5 text-left transition-colors hover:border-[var(--border-strong)]"
+          onClick={() => setActiveModal("optimize")}
+          className="flex flex-col justify-between gap-2 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-5 py-4 text-left transition-colors duration-150 hover:border-[var(--border-strong)]"
         >
           <div className="flex w-full items-center justify-between gap-2">
-            <span className="text-[13px] font-semibold text-[var(--text-primary)]">
-              Optimized Batch Energy
+            <span className="text-[13px] font-medium text-[var(--text-primary)]">
+              Planned energy
             </span>
             {activeOpt && <ProvenanceBadge source={energySourceLabel} compact />}
           </div>
           <div className="flex items-baseline gap-1.5 tabular-nums">
-            <span className="text-[28px] font-semibold leading-[33px] text-[var(--text-primary)]">
+            <span className="text-[28px] font-semibold leading-[33px] tracking-[-0.02em] text-[var(--text-primary)]">
               {plannedEnergyKwh}
             </span>
-            <span className="text-[12px] font-medium text-[var(--text-muted)]">kWh</span>
+            <span className="text-[12px] font-medium text-[var(--text-secondary)]">kWh</span>
           </div>
-          <span className="text-[11px] text-[var(--status-success)]">
+          <span className="text-[12px] text-[var(--text-secondary)]">
             {activeOpt
               ? `${activeOpt.fleet_summary.assigned_count} priority orders (${activeOpt.fleet_summary.total_distance_km} km)`
               : "Priority dispatch batch"}
@@ -309,43 +307,43 @@ export function CommandCenterPage() {
             setMapFilter("at_risk");
             setRiskFilter("Critical");
           }}
-          className="flex h-[96px] flex-col justify-between rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-2.5 text-left transition-colors hover:border-[var(--border-strong)]"
+          className="flex flex-col justify-between gap-2 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-5 py-4 text-left transition-colors duration-150 hover:border-[var(--border-strong)]"
         >
-          <span className="text-[13px] font-semibold text-[var(--text-primary)]">
-            Deliveries at Risk
+          <span className="text-[13px] font-medium text-[var(--text-primary)]">
+            Deliveries at risk
           </span>
           <div className="flex items-baseline tabular-nums">
-            <span className="text-[28px] font-semibold leading-[33px] text-[var(--status-critical)]">
+            <span className="text-[28px] font-semibold leading-[33px] tracking-[-0.02em] text-[var(--status-critical)]">
               {String(riskCount).padStart(2, "0")}
             </span>
           </div>
-          <span className="text-[11px] text-[var(--status-warning)]">
+          <span className="text-[12px] text-[var(--text-secondary)]">
             {riskCount === 0 ? "All flagged items addressed" : "Require attention"}
           </span>
         </button>
       </div>
 
       {/* Main Operations Split: Map + Needs Attention */}
-      <div className="grid gap-4 lg:grid-cols-12">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-12">
         {/* Map Overview Card (27:124) */}
         <div
-          className={`flex flex-col rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] ${
+          className={`flex min-w-0 flex-col rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] ${
             mapExpanded ? "lg:col-span-12" : "lg:col-span-8"
           }`}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
             <div className="flex items-center gap-2">
-              <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">
-                Fleet Overview
+              <h2 className="text-[17px] font-semibold text-[var(--text-primary)]">
+                Operations map
               </h2>
-              <span className="rounded-[5px] bg-[var(--surface-secondary)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+              <span className="text-[12px] text-[var(--text-secondary)]">
                 Nagpur, IN
               </span>
               <ProvenanceBadge source="Simulated" compact />
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <div className="flex items-center gap-0.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] p-0.5">
+              <div className="flex flex-wrap items-center gap-0.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] p-0.5">
                 {[
                   { id: "all", label: `All (${vehicles.length})` },
                   {
@@ -362,7 +360,7 @@ export function CommandCenterPage() {
                     key={tab.id}
                     type="button"
                     onClick={() => setMapFilter(tab.id as MapFilterTab)}
-                    className={`rounded-[5px] px-2.5 py-1 text-[11px] font-medium ${
+                    className={`min-h-[36px] whitespace-nowrap rounded-[5px] px-2.5 py-1 text-[11px] font-medium transition-colors duration-150 sm:min-h-[28px] ${
                       mapFilter === tab.id
                         ? "bg-[var(--brand-selected)] text-[var(--brand-action)]"
                         : "bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -376,7 +374,7 @@ export function CommandCenterPage() {
                 type="button"
                 onClick={() => setDarkMapMode((d) => !d)}
                 title="Toggle Control Room Dark Map Style"
-                className={`inline-flex h-7 items-center gap-1 rounded-[6px] border px-2 text-[11px] font-medium ${
+                className={`inline-flex min-h-[38px] items-center gap-1 rounded-[6px] border px-2.5 text-[11px] font-medium sm:min-h-[28px] sm:px-2 ${
                   darkMapMode
                     ? "border-[var(--brand-action)] bg-[#0f1f2b] text-[#f2f6fa]"
                     : "border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-secondary)]"
@@ -389,14 +387,14 @@ export function CommandCenterPage() {
                 type="button"
                 onClick={() => setMapExpanded((e) => !e)}
                 title="Toggle Expand Map"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-secondary)]"
+                className="inline-flex min-h-[38px] w-[38px] items-center justify-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-secondary)] sm:min-h-[28px] sm:w-7"
               >
                 <Maximize2 className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>
 
-          <div className="px-3">
+          <div className="px-4">
             <NagpurMap
               vehicles={filteredMapVehicles}
               chargers={chargers}
@@ -407,34 +405,42 @@ export function CommandCenterPage() {
               }}
               onSelectStation={(id) => setInspectedStationId(id)}
               darkMode={darkMapMode}
-              heightClassName={mapExpanded ? "h-[520px]" : "h-[480px]"}
+              heightClassName={mapExpanded ? "h-[520px]" : "h-[430px]"}
               ocmSourceSummary={ocmSourceNote}
               ocmFetchedAtIst={ocmFetchedAtIst}
             />
           </div>
 
           {/* Interactive Fleet Timeline Scrubber */}
-          <div className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-[11px] text-[var(--text-secondary)]">
-            <button
-              type="button"
-              onClick={() => {
-                setTimelinePlaying((p) => !p);
-                setTimelineIdx((i) => (i + 1) % TIMELINE_STEPS.length);
-              }}
-              className="inline-flex items-center gap-1 rounded-[5px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2 py-1 font-medium text-[var(--text-primary)]"
-            >
-              {timelinePlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-              Fleet Timeline
-            </button>
-            <div className="flex flex-1 items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] px-4 py-2.5 text-[12px] text-[var(--text-secondary)]">
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-[var(--text-primary)]">Fleet Timeline</span>
+              <span className="text-[var(--text-muted)]">· Simulation</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setTimelinePlaying((p) => !p);
+                  setTimelineIdx((i) => (i + 1) % TIMELINE_STEPS.length);
+                }}
+                aria-label={timelinePlaying ? "Pause timeline" : "Play timeline"}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-secondary)] text-[var(--text-primary)] hover:bg-[var(--surface-elevated)]"
+              >
+                {timelinePlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+              </button>
+              <span className="tabular-nums font-medium text-[var(--text-primary)]">
+                {TIMELINE_STEPS[timelineIdx]} IST
+              </span>
+            </div>
+
+            <div className="flex flex-1 items-center gap-1.5 sm:max-w-[340px]">
               {TIMELINE_STEPS.map((t, idx) => (
                 <button
                   key={t}
                   type="button"
                   onClick={() => setTimelineIdx(idx)}
-                  className={`rounded px-2 py-0.5 tabular-nums font-medium ${
+                  className={`flex-1 rounded-[5px] py-1 text-center text-[11px] font-medium tabular-nums transition-colors ${
                     timelineIdx === idx
-                      ? "bg-[var(--brand-selected)] text-[var(--brand-action)]"
+                      ? "bg-[var(--brand-selected)] font-semibold text-[var(--brand-action)]"
                       : "hover:bg-[var(--surface-elevated)]"
                   }`}
                 >
@@ -442,29 +448,37 @@ export function CommandCenterPage() {
                 </button>
               ))}
             </div>
-            <span className="text-[11px] text-[var(--text-muted)]">
-              Snapshot {TIMELINE_STEPS[timelineIdx]} IST · Orange ring: EV-07 schematic range estimate
-            </span>
+
+            <button
+              type="button"
+              onClick={() => {
+                setTimelinePlaying(false);
+                setTimelineIdx(0);
+              }}
+              className="rounded-[6px] border border-[var(--border-subtle)] bg-white px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)] hover:text-[var(--text-primary)]"
+            >
+              Return to Current State
+            </button>
           </div>
         </div>
 
         {/* Needs Attention Operational Intelligence Panel (27:125) */}
         <div
-          className={`flex flex-col gap-2.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3.5 ${
+          className={`flex min-w-0 flex-col gap-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 ${
             mapExpanded ? "lg:col-span-12" : "lg:col-span-4"
           }`}
         >
-          <div className="flex items-start justify-between">
-            <div>
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
               <h2 className="text-[17px] font-semibold text-[var(--text-primary)]">
-                Operational Alerts
+                Needs attention ({(diversionApprovedToCs09 || recoveryPlanApplied ? 0 : 1) + (conflictResolvedToCs09 ? 0 : 1) + (order1025Approved ? 0 : 1)})
               </h2>
-              <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[var(--brand-primary)]" />
-                <span>Battery risk, charging conflict &amp; recommended actions</span>
+              <div className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)]">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--brand-primary)]" />
+                <span>Critical issue first</span>
               </div>
             </div>
-            <span className="rounded-[5px] bg-[var(--surface-elevated)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)]">
+            <span className="shrink-0 whitespace-nowrap rounded-[6px] bg-[var(--surface-elevated)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
               {diversionApprovedToCs09 && conflictResolvedToCs09 && order1025Approved
                 ? "Reviewed"
                 : "Actionable"}
@@ -473,10 +487,10 @@ export function CommandCenterPage() {
 
           {/* Card 1: CRITICAL EV-07 -> CS-09 Diversion */}
           <div
-            className={`relative rounded-[6px] border p-3 pl-4 ${
+            className={`relative rounded-[8px] border p-3.5 pl-4 ${
               diversionApprovedToCs09 || recoveryPlanApplied
                 ? "border-teal-200 bg-[var(--brand-selected)]"
-                : "border-[var(--border-subtle)] bg-[var(--status-critical-surface)]"
+                : "border-[#f5c2bf] bg-[var(--status-critical-surface)]"
             }`}
           >
             <span
@@ -486,14 +500,20 @@ export function CommandCenterPage() {
                   : "bg-[var(--status-critical)]"
               }`}
             />
-            <div className="text-[10px] font-semibold tracking-[1px] text-[var(--status-critical)]">
+            <div
+              className={`text-[11px] font-semibold tracking-[0.06em] ${
+                diversionApprovedToCs09 || recoveryPlanApplied
+                  ? "text-[var(--brand-pressed)]"
+                  : "text-[var(--status-critical-text)]"
+              }`}
+            >
               {diversionApprovedToCs09
                 ? "APPROVED DEMO · EV-07"
                 : recoveryPlanApplied
                 ? "RECOVERED VIA CS-19 · EV-07"
                 : "CRITICAL · EV-07"}
             </div>
-            <div className="mt-1 text-[13px] font-semibold text-[var(--text-primary)]">
+            <div className="mt-1 text-[14px] font-semibold text-[var(--text-primary)]">
               {diversionApprovedToCs09
                 ? "CS-09 diversion recorded"
                 : recoveryPlanApplied
@@ -503,44 +523,44 @@ export function CommandCenterPage() {
             <p className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
               {recoveryPlanApplied
                 ? "EV-07 assigned to backup CS-19 · ETA 14:43 IST"
-                : "Divert EV-07 to CS-09 · +6 min travel"}
+                : "Order #1024 · MIHAN delivery at risk"}
             </p>
             {!diversionApprovedToCs09 && !recoveryPlanApplied && (
-              <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-[var(--status-critical)]">
-                <Clock className="h-3 w-3" />
+              <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-[var(--status-critical-text)]">
+                <Clock className="h-3.5 w-3.5" />
                 <span>Decision required in 07:24</span>
               </div>
             )}
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <div className="rounded-[5px] border border-[var(--border-subtle)] bg-white px-2 py-1.5">
-                <div className="text-[10px] text-[var(--text-secondary)]">With diversion</div>
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              <div className="rounded-[6px] border border-[var(--border-subtle)] bg-white px-2.5 py-2">
+                <div className="text-[11px] text-[var(--text-secondary)]">With diversion</div>
                 <div className="text-[18px] font-semibold tabular-nums text-[var(--status-success-text)]">
                   14%
                 </div>
               </div>
-              <div className="rounded-[5px] border border-[var(--border-subtle)] bg-white px-2 py-1.5">
-                <div className="text-[10px] text-[var(--text-secondary)]">Without diversion</div>
+              <div className="rounded-[6px] border border-[var(--border-subtle)] bg-white px-2.5 py-2">
+                <div className="text-[11px] text-[var(--text-secondary)]">Without diversion</div>
                 <div className="text-[18px] font-semibold tabular-nums text-[var(--status-critical-text)]">
                   6%
                 </div>
               </div>
             </div>
-            <div className="mt-1 text-[10px] text-[var(--text-secondary)]">
-              Same evaluation point · Demo forecast
+            <div className="mt-1.5 text-[11px] text-[var(--text-secondary)]">
+              Predicted battery reserve at MIHAN
             </div>
-            <div className="mt-2 flex gap-2">
+            <div className="mt-2.5 flex gap-2">
               <button
                 type="button"
                 onClick={() => setActiveModal("diversion")}
-                className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[6px] bg-[var(--brand-action)] px-2 text-[11px] font-semibold text-white hover:bg-[var(--brand-hover)]"
+                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[6px] bg-[var(--brand-action)] px-3 text-[12px] font-semibold text-white hover:bg-[var(--brand-hover)]"
               >
                 <ArrowRight className="h-3.5 w-3.5" />
-                Review Diversion
+                Review diversion
               </button>
               <button
                 type="button"
                 onClick={() => setActiveModal("route-comparison")}
-                className="inline-flex h-8 items-center justify-center rounded-[6px] border border-[var(--border-strong)] bg-white px-2.5 text-[11px] font-semibold text-[var(--text-primary)]"
+                className="inline-flex h-9 items-center justify-center rounded-[6px] border border-[var(--border-strong)] bg-white px-3 text-[12px] font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-secondary)]"
               >
                 Routes
               </button>
@@ -548,12 +568,12 @@ export function CommandCenterPage() {
           </div>
 
           {/* Card 2: WARNING CS-12 Schedule Conflict */}
-          <div className="relative rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3 pl-4">
+          <div className="relative rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3.5 pl-4">
             <span className="absolute bottom-0 left-0 top-0 w-[3px] rounded-l bg-[var(--status-warning)]" />
-            <div className="text-[10px] font-semibold tracking-[1px] text-[var(--status-warning)]">
+            <div className="text-[11px] font-semibold tracking-[0.06em] text-[var(--status-warning-text)]">
               WARNING · CS-12
             </div>
-            <div className="mt-1 text-[13px] font-semibold text-[var(--text-primary)]">
+            <div className="mt-1 text-[14px] font-semibold text-[var(--text-primary)]">
               {conflictResolvedToCs09
                 ? "CS-12 capacity conflict mitigated (EV-07 -> CS-09)"
                 : "Charging conflict at CS-12"}
@@ -563,14 +583,14 @@ export function CommandCenterPage() {
                 ? "2 of 2 bays allocated; backup shift recorded locally."
                 : "3 vehicles scheduled for 2 charging slots."}
             </p>
-            <div className="mt-2 flex items-center justify-between">
-              <span className="text-[11px] font-medium tabular-nums text-[var(--status-warning)]">
+            <div className="mt-2.5 flex items-center justify-between">
+              <span className="text-[12px] font-medium tabular-nums text-[var(--status-warning-text)]">
                 14:20–14:45
               </span>
               <button
                 type="button"
                 onClick={() => navigate("/charging")}
-                className="h-6 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-secondary)]"
+                className="h-7 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2.5 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-secondary)]"
               >
                 Review Schedule
               </button>
@@ -578,36 +598,24 @@ export function CommandCenterPage() {
           </div>
 
           {/* Card 3: Recommended Action */}
-          <div className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3">
-            <div className="text-[10px] font-semibold tracking-[1px] text-[var(--brand-action)]">
-              RECOMMENDED ACTION
-            </div>
-            <div className="mt-1 text-[13px] font-semibold text-[var(--text-primary)]">
+          <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3.5">
+            <div className="text-[13px] font-semibold text-[var(--text-primary)]">
               {order1025Approved
                 ? "Order #1025 reassigned to EV-12"
-                : "Reassign Order #1025 to EV-12"}
+                : "Better assignment for Order #1025"}
             </div>
             <p className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
-              Improves arrival reserve margin (+12 pp predicted reserve) over EV-16.
+              Reassign to EV-12 to preserve reserve (+12 pp predicted reserve over EV-16).
             </p>
             <button
               type="button"
               onClick={() => setActiveModal("optimize")}
-              className="mt-2 inline-flex h-6 items-center gap-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 text-[11px] font-semibold text-[var(--brand-action)] hover:bg-[var(--brand-selected)]"
+              className="mt-2.5 inline-flex h-7 items-center gap-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 text-[11px] font-semibold text-[var(--brand-action)] hover:bg-[var(--brand-selected)]"
             >
               <ArrowRight className="h-3 w-3" />
-              Review Assignment
+              Review Suggestion
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => navigate("/resilience")}
-            className="mt-auto inline-flex h-9 w-full items-center justify-center gap-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface-elevated)] text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[#e3e9ef]"
-          >
-            <FlaskConical className="h-3.5 w-3.5" />
-            Run Disruption Simulation
-          </button>
         </div>
       </div>
 
@@ -633,22 +641,23 @@ export function CommandCenterPage() {
         </div>
 
         {/* Table Filter Toolbar */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-subtle)] px-4 pb-2.5">
-          <div className="flex h-8 w-[210px] items-center gap-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-application)] px-2.5">
-            <Search className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+        <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-subtle)] px-4 pb-3">
+          <div className="flex min-h-[44px] w-full items-center gap-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-application)] px-2.5 sm:min-h-[34px] sm:w-[210px]">
+            <Search className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]" />
             <input
               type="text"
               value={tableSearch}
               onChange={(e) => setTableSearch(e.target.value)}
               placeholder="Search vehicles"
-              className="w-full bg-transparent text-[11px] font-medium text-[var(--text-primary)] outline-none placeholder:text-[var(--text-secondary)]"
+              className="w-full bg-transparent text-[12px] font-medium text-[var(--text-primary)] outline-none placeholder:text-[var(--text-secondary)] sm:text-[11px]"
             />
           </div>
 
           <select
+            aria-label="Filter vehicles by status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-8 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 text-[11px] font-semibold text-[var(--text-secondary)] outline-none"
+            className="min-h-[44px] flex-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 text-[12px] font-semibold text-[var(--text-secondary)] outline-none sm:min-h-[34px] sm:flex-none sm:text-[11px]"
           >
             <option value="all">Status: All</option>
             <option value="In Transit">In Transit</option>
@@ -658,9 +667,10 @@ export function CommandCenterPage() {
           </select>
 
           <select
+            aria-label="Filter vehicles by risk"
             value={riskFilter}
             onChange={(e) => setRiskFilter(e.target.value)}
-            className="h-8 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 text-[11px] font-semibold text-[var(--text-secondary)] outline-none"
+            className="min-h-[44px] flex-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 text-[12px] font-semibold text-[var(--text-secondary)] outline-none sm:min-h-[34px] sm:flex-none sm:text-[11px]"
           >
             <option value="all">Risk: All</option>
             <option value="Critical">Critical</option>
@@ -672,7 +682,7 @@ export function CommandCenterPage() {
           <button
             type="button"
             onClick={() => setSortBySoc((s) => !s)}
-            className={`h-8 rounded-[6px] border px-2.5 text-[11px] font-semibold ${
+            className={`min-h-[44px] whitespace-nowrap rounded-[6px] border px-3 text-[12px] font-semibold sm:min-h-[34px] sm:px-2.5 sm:text-[11px] ${
               sortBySoc
                 ? "border-[var(--brand-action)] bg-[var(--brand-selected)] text-[var(--brand-action)]"
                 : "border-[var(--border-subtle)] bg-[var(--surface-secondary)] text-[var(--text-secondary)]"
@@ -681,19 +691,63 @@ export function CommandCenterPage() {
             Sort: {sortBySoc ? "SOC Low→High" : "Default"}
           </button>
 
-          <div className="flex-1" />
+          <div className="hidden flex-1 sm:block" />
 
           <button
             type="button"
             onClick={exportCsv}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 text-[11px] font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)]"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-3 text-[12px] font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)] sm:min-h-[34px] sm:px-2.5 sm:text-[11px]"
           >
             <Download className="h-3.5 w-3.5" />
             Export
           </button>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Fleet Cards (<md) — 0px horizontal overflow */}
+        <div className="space-y-2 p-3 md:hidden">
+          {tableVehicles.map((v) => {
+            const isSel = v.vehicle_id === selectedVehicleId;
+            return (
+              <button
+                key={`mob-${v.vehicle_id}`}
+                type="button"
+                onClick={() => handleRowClick(v)}
+                className={`w-full rounded-[8px] border p-3 text-left transition-colors ${
+                  isSel
+                    ? "border-[var(--brand-action)] bg-[#f4fbfa]"
+                    : "border-[var(--border-subtle)] bg-[var(--surface-secondary)]"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="font-semibold text-[var(--text-primary)]">
+                    {v.vehicle_id} · <span className="font-normal text-[var(--text-secondary)]">{v.driver}</span>
+                  </div>
+                  <span
+                    className={`shrink-0 whitespace-nowrap rounded-[5px] px-2 py-0.5 text-[11px] font-semibold ${
+                      v.risk === "Critical"
+                        ? "bg-[var(--status-critical-surface)] text-[var(--status-critical-text)]"
+                        : v.risk === "Moderate" || (v.risk as string) === "High"
+                        ? "bg-[var(--status-warning-surface)] text-[var(--status-warning-text)]"
+                        : "bg-[var(--status-success-surface)] text-[var(--status-success-text)]"
+                    }`}
+                  >
+                    {v.risk} · {v.soc_pct}%
+                  </span>
+                </div>
+                <div className="mt-1 text-[12px] text-[var(--text-primary)]">{v.current_assignment}</div>
+                <div className="mt-1 flex justify-between text-[11px] text-[var(--text-secondary)] tabular-nums">
+                  <span>ETA {v.eta_ist}</span>
+                  <span>
+                    {v.energy_used_kwh} kWh
+                    {v.conservative_energy_kwh != null ? ` (cons. ${Number(v.conservative_energy_kwh).toFixed(1)})` : ""}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-[880px] border-collapse text-left">
             <thead>
               <tr className="border-b border-[var(--border-subtle)] bg-[var(--surface-secondary)] text-[10px] font-semibold text-[var(--text-secondary)]">

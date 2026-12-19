@@ -24,18 +24,19 @@ function AppContent() {
       {roleMode === "admin" ? (
         <Routes>
           <Route path="/executive" element={<ExecutiveOverviewPage />} />
-          <Route path="*" element={<ExecutiveOverviewPage />} />
+          <Route path="/analytics" element={<AnalyticsPage />} />
+          <Route path="*" element={<Navigate to="/executive" replace />} />
         </Routes>
       ) : (
         <Routes>
           <Route path="/" element={<CommandCenterPage />} />
-          <Route path="/executive" element={<ExecutiveOverviewPage />} />
           <Route path="/fleet" element={<FleetPage />} />
           <Route path="/dispatch" element={<DispatchPage />} />
           <Route path="/charging" element={<ChargingPage />} />
           <Route path="/resilience" element={<ResilienceLabPage />} />
-          <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/driver" element={<DriverDashboardPage />} />
+          <Route path="/executive" element={<Navigate to="/" replace />} />
+          <Route path="/analytics" element={<Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       )}

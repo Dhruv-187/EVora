@@ -9,6 +9,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { extractApiError } from "../api/client";
+import { isTrainedMlSource } from "../api/optimization";
 import {
   calculateDetour,
   evaluateRouteReliability,
@@ -282,7 +283,7 @@ export function DispatchPage() {
           type="button"
           disabled={fleetOptLoading}
           onClick={() => void runLiveFleetOptimize(orders, useMlModel)}
-          className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[var(--brand-action)] px-3.5 text-[12px] font-semibold text-white hover:bg-[var(--brand-hover)] disabled:opacity-60"
+          className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-[6px] bg-[var(--brand-action)] px-3.5 text-[12px] font-semibold text-white transition-colors duration-150 hover:bg-[var(--brand-hover)] disabled:opacity-60 sm:min-h-[36px] sm:w-auto"
         >
           <Sparkles className="h-3.5 w-3.5" />
           {fleetOptLoading ? "Optimizing Queue…" : "Optimize Fleet Queue"}
@@ -314,12 +315,13 @@ export function DispatchPage() {
       </div>
 
       {/* Step 1 & Step 2 Main Split */}
-      <div className="grid gap-4 lg:grid-cols-12">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-12">
         {/* STEP 1: Enter Delivery Details */}
-        <div className="space-y-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 lg:col-span-5">
-          <div className="flex items-center justify-between">
+        <div className="min-w-0 space-y-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 lg:col-span-5">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <h2 className="text-[17px] font-semibold">1. Enter Delivery Details</h2>
             <select
+              aria-label="Select Nagpur preset route"
               value=""
               onChange={(e) => {
                 if (e.target.value === "mihan") {
@@ -336,7 +338,7 @@ export function DispatchPage() {
                   setUseFreeFormAddress(false);
                 }
               }}
-              className="h-7 rounded border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2 text-[11px] font-medium"
+              className="min-h-[44px] w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 text-[12px] font-medium sm:min-h-[32px] sm:w-auto"
             >
               <option value="">Nagpur presets…</option>
               <option value="mihan">Sitabuldi → MIHAN</option>
@@ -344,14 +346,14 @@ export function DispatchPage() {
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 text-[12px]">
+          <div className="grid grid-cols-1 gap-2.5 text-[12px] sm:grid-cols-2">
             <label className="block">
               <span className="text-[var(--text-secondary)]">Order ID</span>
               <input
                 type="text"
                 value={orderIdInput}
                 onChange={(e) => setOrderIdInput(e.target.value)}
-                className="mt-1 h-9 w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 font-medium"
+                className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 font-medium sm:min-h-[36px]"
               />
             </label>
             <label className="block">
@@ -359,7 +361,7 @@ export function DispatchPage() {
               <select
                 value={selectedVehicleId}
                 onChange={(e) => setSelectedVehicleId(e.target.value)}
-                className="mt-1 h-9 w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2 font-medium"
+                className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2 font-medium sm:min-h-[36px]"
               >
                 {vehicles.map((v) => (
                   <option key={v.vehicle_id} value={v.vehicle_id}>
@@ -380,7 +382,7 @@ export function DispatchPage() {
                   setOriginInput(e.target.value);
                   setFormErrors((p) => ({ ...p, origin: "" }));
                 }}
-                className="mt-1 h-9 w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 font-medium"
+                className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 font-medium sm:min-h-[36px]"
               />
               {formErrors.origin && <span className="text-[11px] text-[var(--status-critical-text)]">{formErrors.origin}</span>}
             </label>
@@ -394,7 +396,7 @@ export function DispatchPage() {
                   setDestInput(e.target.value);
                   setFormErrors((p) => ({ ...p, dest: "" }));
                 }}
-                className="mt-1 h-9 w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 font-medium"
+                className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 font-medium sm:min-h-[36px]"
               />
               {formErrors.dest && <span className="text-[11px] text-[var(--status-critical-text)]">{formErrors.dest}</span>}
             </label>
@@ -407,7 +409,7 @@ export function DispatchPage() {
               <button
                 type="button"
                 onClick={() => setWaypoints((w) => [...w, "Wardha Road, Nagpur"])}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--brand-action)] hover:underline"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-[6px] px-2 text-[11px] font-semibold text-[var(--brand-action)] hover:bg-[var(--brand-selected)]"
               >
                 <Plus className="h-3 w-3" /> Add Stop
               </button>
@@ -420,12 +422,12 @@ export function DispatchPage() {
                   onChange={(e) =>
                     setWaypoints((prev) => prev.map((v, i) => (i === idx ? e.target.value : v)))
                   }
-                  className="h-8 flex-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5"
+                  className="min-h-[44px] flex-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 sm:min-h-[34px]"
                 />
                 <button
                   type="button"
                   onClick={() => setWaypoints((prev) => prev.filter((_, i) => i !== idx))}
-                  className="rounded p-1 text-[var(--status-critical-text)] hover:bg-red-50"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[6px] text-[var(--status-critical-text)] hover:bg-red-50 sm:min-h-[34px] sm:min-w-[34px]"
                   aria-label="Remove stop"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -445,7 +447,7 @@ export function DispatchPage() {
                   setPayloadStr(sanitizeDecimalText(e.target.value));
                   setFormErrors((p) => ({ ...p, payload: "" }));
                 }}
-                className="mt-1 h-9 w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 font-medium"
+                className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 font-medium sm:min-h-[36px]"
               />
               {formErrors.payload && <span className="text-[11px] text-[var(--status-critical-text)]">{formErrors.payload}</span>}
             </label>
@@ -459,44 +461,46 @@ export function DispatchPage() {
                   setDeadlineStr(sanitizeDecimalText(e.target.value));
                   setFormErrors((p) => ({ ...p, deadline: "" }));
                 }}
-                className="mt-1 h-9 w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 font-medium"
+                className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 font-medium sm:min-h-[36px]"
               />
               {formErrors.deadline && <span className="text-[11px] text-[var(--status-critical-text)]">{formErrors.deadline}</span>}
             </label>
           </div>
 
-          <div className="flex flex-wrap gap-3 text-[11px] text-[var(--text-secondary)]">
-            <label className="flex items-center gap-1.5">
+          <div className="flex flex-col gap-2 text-[12px] text-[var(--text-secondary)] sm:flex-row sm:flex-wrap sm:gap-3 sm:text-[11px]">
+            <label className="flex min-h-[36px] cursor-pointer items-center gap-2">
               <input
                 type="checkbox"
                 checked={useMlModel}
                 onChange={(e) => setUseMlModel(e.target.checked)}
+                className="h-4 w-4 accent-[#087f7b]"
               />
               Use ML Energy Prediction (Roewe E50 proxy)
             </label>
-            <label className="flex items-center gap-1.5">
+            <label className="flex min-h-[36px] cursor-pointer items-center gap-2">
               <input
                 type="checkbox"
                 checked={useFreeFormAddress}
                 onChange={(e) => setUseFreeFormAddress(e.target.checked)}
+                className="h-4 w-4 accent-[#087f7b]"
               />
               Geocode free-form addresses
             </label>
           </div>
 
-          <div className="flex gap-2 pt-1">
+          <div className="flex flex-col gap-2 pt-1 sm:flex-row">
             <button
               type="button"
               disabled={planningLoading}
               onClick={() => void handleFindBestRoute()}
-              className="h-9 flex-1 rounded-[6px] bg-[var(--brand-action)] text-[13px] font-semibold text-white hover:bg-[var(--brand-hover)] disabled:opacity-60"
+              className="min-h-[44px] flex-1 rounded-[6px] bg-[var(--brand-action)] text-[13px] font-semibold text-white transition-colors duration-150 hover:bg-[var(--brand-hover)] disabled:opacity-60 sm:min-h-[36px]"
             >
               {planningLoading ? "Finding Best Route…" : "Find Best Route"}
             </button>
             <button
               type="button"
               onClick={handleSaveToQueue}
-              className="h-9 rounded-[6px] border border-[var(--border-strong)] bg-white px-3 text-[12px] font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-secondary)]"
+              className="min-h-[44px] rounded-[6px] border border-[var(--border-strong)] bg-white px-3 text-[12px] font-semibold text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--surface-secondary)] sm:min-h-[36px]"
             >
               Save to Queue
             </button>
@@ -516,7 +520,7 @@ export function DispatchPage() {
         </div>
 
         {/* STEP 2: Compare Routes + Interactive Map */}
-        <div className="space-y-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 lg:col-span-7">
+        <div className="min-w-0 space-y-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-[17px] font-semibold">2. Compare Routes</h2>
             <div className="flex items-center gap-2">
@@ -526,7 +530,7 @@ export function DispatchPage() {
                   source={
                     activeEval?.within_training_range === false
                       ? "Unverified"
-                      : energySource === "trained_ml_model"
+                      : isTrainedMlSource(energySource)
                       ? "Predicted — ML"
                       : "Predicted — Physics"
                   }
@@ -709,8 +713,49 @@ export function DispatchPage() {
           </div>
         )}
 
-        {/* Dispatch Queue Table */}
-        <div className="overflow-x-auto rounded-[6px] border border-[var(--border-subtle)]">
+        {/* Mobile Order Cards (<md) */}
+        <div className="space-y-2 md:hidden">
+          {orders.map((o) => (
+            <button
+              key={`m-${o.order_id}`}
+              type="button"
+              onClick={() => {
+                setOrderIdInput(o.order_id);
+                setOriginInput(o.origin.address);
+                setDestInput(o.destination.address);
+                setOriginCoords({ lat: o.origin.lat, lon: o.origin.lon });
+                setDestCoords({ lat: o.destination.lat, lon: o.destination.lon });
+                setPayloadStr(String(o.payload_kg));
+                setDeadlineStr(String(o.deadline_min));
+                if (o.assigned_vehicle_id) setSelectedVehicleId(o.assigned_vehicle_id);
+              }}
+              className="w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] p-3 text-left text-[12px]"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-[var(--text-primary)]">
+                  {o.order_id} · {o.assigned_vehicle_id ?? "Unassigned"}
+                </span>
+                <span
+                  className={`shrink-0 whitespace-nowrap rounded-[5px] px-2 py-0.5 text-[11px] font-semibold ${
+                    o.plan_status === "Reserve risk"
+                      ? "bg-[var(--status-critical-surface)] text-[var(--status-critical-text)]"
+                      : o.plan_status === "Delayed"
+                      ? "bg-[var(--status-warning-surface)] text-[var(--status-warning-text)]"
+                      : "bg-[var(--brand-selected)] text-[var(--brand-action)]"
+                  }`}
+                >
+                  {o.plan_status}
+                </span>
+              </div>
+              <div className="mt-1 text-[var(--text-secondary)]">
+                {o.origin.label ?? "Nagpur Depot"} → {o.destination.label} · {o.payload_kg} kg
+              </div>
+            </button>
+          ))}
+        </div>
+
+        {/* Desktop Dispatch Queue Table */}
+        <div className="hidden min-w-0 overflow-x-auto rounded-[6px] border border-[var(--border-subtle)] md:block">
           <table className="w-full min-w-[600px] border-collapse text-left text-[12px]">
             <thead>
               <tr className="bg-[var(--surface-secondary)] text-[11px] font-semibold text-[var(--text-secondary)]">

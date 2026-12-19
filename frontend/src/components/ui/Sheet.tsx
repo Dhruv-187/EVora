@@ -33,7 +33,7 @@ export function Sheet({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#0f1f2b]/50 sm:items-center sm:p-4"
+      className="fixed inset-0 z-[110] flex items-end justify-center bg-[#0f1f2b]/55 transition-opacity duration-200 sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div

@@ -54,6 +54,7 @@ export interface FleetOptimizeResponse {
     conservative_energy_kwh?: number;
     energy_margin_kwh?: number;
     prediction_source?: string;
+    provenance_label?: string;
     prediction_model?: string | null;
     within_training_range?: boolean;
     is_prediction_verified?: boolean;
@@ -86,6 +87,90 @@ export interface FleetOptimizeResponse {
     solver_status: string;
   };
   warnings: string[];
+}
+
+export function isTrainedMlSource(source?: string | null): boolean {
+  if (!source) return false;
+  if (/fallback|untrained|math/i.test(source)) return false;
+  return /ml|conformal|hybrid|xgboost|trained/i.test(source);
+}
+
+export interface BackendMlStatusResponse {
+  ml_service_reachable: boolean;
+  ml_enabled: boolean;
+  fallback_active: boolean;
+  model_version?: string;
+  advanced_ml_enabled?: boolean;
+  models_loaded?: {
+    legacy_member3_xgboost?: boolean;
+    hybrid_physics_residual_xgboost?: boolean;
+    conformal_quantile_xgboost?: boolean;
+    batterylife_li_ion_aging_xgboost?: boolean;
+    online_sqlite_kalman_db?: boolean;
+  };
+}
+
+export async function getBackendMlStatus(): Promise<BackendMlStatusResponse> {
+  const { data } = await opsHttp.get<BackendMlStatusResponse>("/ml/status");
+  return data;
+}
+
+export interface BatteryAgingApiResponse {
+  model_name: string;
+  model_version: string;
+  provenance_label: string;
+  estimated_soh: number;
+  estimated_capacity_fade: number;
+  expected_remaining_capacity: number;
+  degradation_uncertainty: number;
+  battery_wear_cost?: number | null;
+  chemistry_domain_status: string;
+}
+
+export async function predictBatteryAgingApi(payload: {
+  chemistry: "NMC" | "LFP" | "NCA" | "LCO";
+  cell_format: string;
+  current_equivalent_full_cycles: number;
+  operating_temp_c: number;
+  charge_c_rate: number;
+  discharge_c_rate: number;
+  dod_pct: number;
+  soc_mean_pct: number;
+  vehicle_nominal_battery_kwh: number;
+  trip_battery_energy_kwh: number;
+}): Promise<BatteryAgingApiResponse> {
+  const { data } = await opsHttp.post<BatteryAgingApiResponse>("/battery/aging/predict", payload);
+  return data;
+}
+
+export interface FleetTcoApiResponse {
+  electricity_cost: number;
+  estimated_battery_wear_cost: number;
+  configured_sla_penalty: number;
+  total_estimated_cost: number;
+  minimum_energy_route_id: string;
+  fastest_feasible_route_id: string;
+  minimum_estimated_tco_route_id: string;
+}
+
+export async function evaluateFleetTcoApi(payload: {
+  vehicle_id: string;
+  nominal_battery_kwh: number;
+  start_soc_pct: number;
+  payload_kg: number;
+  deadline_min: number;
+  battery_chemistry: "NMC" | "LFP";
+  routes: Array<{
+    route_id: string;
+    route_name: string;
+    distance_km: number;
+    duration_min: number;
+    avg_speed_kmh: number;
+    ambient_temp_c: number;
+  }>;
+}): Promise<FleetTcoApiResponse> {
+  const { data } = await opsHttp.post<FleetTcoApiResponse>("/fleet/tco/evaluate", payload);
+  return data;
 }
 
 export async function optimizeFleetDispatch(

@@ -279,7 +279,7 @@ export function ChargingPage() {
           type="button"
           disabled={schedulerLoading}
           onClick={() => void handleResolveConflictAndSchedule()}
-          className="inline-flex h-9 items-center gap-1.5 rounded-[6px] bg-[var(--brand-action)] px-3.5 text-[12px] font-semibold text-white hover:bg-[var(--brand-hover)] disabled:opacity-60"
+          className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-[6px] bg-[var(--brand-action)] px-3.5 text-[12px] font-semibold text-white transition-colors duration-150 hover:bg-[var(--brand-hover)] disabled:opacity-60 sm:min-h-[36px] sm:w-auto"
         >
           <Zap className="h-3.5 w-3.5" />
           {schedulerLoading
@@ -300,7 +300,7 @@ export function ChargingPage() {
             key={t.id}
             type="button"
             onClick={() => setTab(t.id as ChargingTab)}
-            className={`px-4 py-2.5 text-[13px] font-medium ${
+            className={`min-h-[44px] px-4 py-2 text-[13px] font-medium transition-colors duration-150 sm:min-h-0 sm:py-2.5 ${
               tab === t.id
                 ? "border-b-2 border-[var(--brand-action)] font-semibold text-[var(--brand-action)]"
                 : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -323,14 +323,14 @@ export function ChargingPage() {
               <select
                 value={connectorFilter}
                 onChange={(e) => setConnectorFilter(e.target.value)}
-                className="h-8 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2"
+                className="min-h-[44px] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 sm:min-h-[34px]"
               >
                 <option value="all">All Connectors</option>
                 <option value="CCS2">CCS2 (DC Fast)</option>
                 <option value="Type2">Type2 (AC)</option>
                 <option value="CHAdeMO">CHAdeMO</option>
               </select>
-              <label className="flex items-center gap-1 text-[var(--text-secondary)]">
+              <label className="flex items-center gap-1.5 text-[var(--text-secondary)]">
                 Min kW
                 <input
                   type="text"
@@ -340,13 +340,13 @@ export function ChargingPage() {
                     setMinPowerStr(sanitizeDecimalText(e.target.value));
                     setPowerFilterError(null);
                   }}
-                  className="h-8 w-16 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2 font-medium"
+                  className="min-h-[44px] w-16 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2 font-medium sm:min-h-[34px]"
                 />
               </label>
               <select
                 value={roleFilter}
                 onChange={(e) => setRoleFilter(e.target.value)}
-                className="h-8 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2"
+                className="min-h-[44px] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 sm:min-h-[34px]"
               >
                 <option value="all">All Roles</option>
                 <option value="Primary">Primary</option>
@@ -362,7 +362,7 @@ export function ChargingPage() {
               type="button"
               disabled={routeSearchLoading}
               onClick={() => void handleRefreshStations()}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-[var(--brand-action)] bg-[var(--brand-selected)] px-3 text-[12px] font-semibold text-[var(--brand-action)]"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] border border-[var(--brand-action)] bg-[var(--brand-selected)] px-3 text-[12px] font-semibold text-[var(--brand-action)] sm:min-h-[34px]"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${routeSearchLoading ? "animate-spin" : ""}`} />
               {routeSearchLoading ? "Fetching Stations…" : "Refresh Nagpur Stations"}
@@ -410,7 +410,7 @@ export function ChargingPage() {
                       {ch.operator} · {ch.address ?? `${ch.location.lat.toFixed(4)}, ${ch.location.lon.toFixed(4)}`}
                     </div>
                   </div>
-                  <span className="rounded bg-[var(--status-warning-surface)] px-2 py-0.5 text-[10px] font-semibold text-[var(--status-warning-text)]">
+                  <span className="shrink-0 whitespace-nowrap rounded bg-[var(--status-warning-surface)] px-2 py-0.5 text-[10px] font-semibold text-[var(--status-warning-text)]">
                     {ch.availability_source === "ocpi_live" ? "Live Verified" : "Availability Unknown"}
                   </span>
                 </div>
@@ -437,8 +437,8 @@ export function ChargingPage() {
 
       {/* TAB 2: CHARGING SCHEDULE */}
       {tab === "schedule" && (
-        <div className="grid gap-4 lg:grid-cols-12">
-          <div className="space-y-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 lg:col-span-8">
+        <div className="grid min-w-0 gap-4 lg:grid-cols-12">
+          <div className="min-w-0 space-y-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 lg:col-span-8">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-[17px] font-semibold">Multi-Bay Charging Schedule</h2>
@@ -458,8 +458,44 @@ export function ChargingPage() {
               </div>
             )}
 
-            {/* Timeline View */}
-            <div className="space-y-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] p-3">
+            {/* Mobile Stacked Session Cards (<md) — 0px horizontal overflow */}
+            <div className="space-y-2 md:hidden">
+              {chargingSessions.map((s) => (
+                <button
+                  key={`m-${s.job_id}`}
+                  type="button"
+                  onClick={() => setSelectedSessionId(s.job_id)}
+                  className={`w-full rounded-[8px] border p-3 text-left transition-colors ${
+                    s.job_id === activeSession?.job_id
+                      ? "border-[var(--brand-action)] bg-[var(--brand-selected)]"
+                      : "border-[var(--border-subtle)] bg-[var(--surface-secondary)]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13px] font-semibold text-[var(--text-primary)]">
+                      {s.vehicle_id} · {s.bay_label}
+                    </span>
+                    <span
+                      className={`shrink-0 whitespace-nowrap rounded-[5px] px-2 py-0.5 text-[11px] font-semibold ${
+                        s.slot_index < 0
+                          ? "bg-[var(--status-warning-surface)] text-[var(--status-warning-text)]"
+                          : "bg-white text-[var(--brand-action)]"
+                      }`}
+                    >
+                      {s.status_tag}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[var(--text-secondary)] tabular-nums">
+                    <span>Window: <strong>{s.start_label_ist}–{s.end_label_ist}</strong></span>
+                    <span><strong>{s.energy_delivered_kwh} kWh</strong> @ {s.effective_power_kw} kW</span>
+                    <span>Est: <strong>{s.duration_min} min</strong></span>
+                  </div>
+                </button>
+              ))}
+            </div>
+
+            {/* Desktop Timeline View */}
+            <div className="hidden space-y-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] p-3 md:block">
               {bayGroups.map((g) => (
                 <div key={g.key} className="grid grid-cols-12 items-center gap-2">
                   <div className="col-span-4 truncate text-[12px] font-semibold text-[var(--text-primary)]">
@@ -504,8 +540,8 @@ export function ChargingPage() {
               </div>
             )}
 
-            {/* Sessions Table with Fixed Efficiency Duration */}
-            <div className="overflow-x-auto rounded-[6px] border border-[var(--border-subtle)]">
+            {/* Desktop Sessions Table with Fixed Efficiency Duration */}
+            <div className="hidden min-w-0 overflow-x-auto rounded-[6px] border border-[var(--border-subtle)] md:block">
               <table className="w-full min-w-[560px] border-collapse text-left text-[12px]">
                 <thead>
                   <tr className="bg-[var(--surface-secondary)] text-[11px] font-semibold text-[var(--text-secondary)]">
@@ -552,7 +588,7 @@ export function ChargingPage() {
           </div>
 
           {/* Right Conflict Resolution & Preventive Recommendation */}
-          <div className="space-y-3 lg:col-span-4">
+          <div className="min-w-0 space-y-3 lg:col-span-4">
             <div className="space-y-2.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-[17px] font-semibold">Charging Conflict</h3>
@@ -567,7 +603,7 @@ export function ChargingPage() {
                 type="button"
                 disabled={schedulerLoading}
                 onClick={() => void handleResolveConflictAndSchedule()}
-                className="h-9 w-full rounded-[6px] bg-[var(--brand-action)] text-[12px] font-semibold text-white hover:bg-[var(--brand-hover)]"
+                className="min-h-[44px] w-full rounded-[6px] bg-[var(--brand-action)] text-[12px] font-semibold text-white transition-colors duration-150 hover:bg-[var(--brand-hover)] sm:min-h-[36px]"
               >
                 {hasConflict ? "Resolve Conflict" : "Re-Check Schedule Conflicts"}
               </button>
@@ -581,7 +617,7 @@ export function ChargingPage() {
               <button
                 type="button"
                 onClick={() => void handleOpenPreventive()}
-                className="h-9 w-full rounded-[6px] border border-[var(--border-strong)] bg-white text-[12px] font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-secondary)]"
+                className="min-h-[44px] w-full rounded-[6px] border border-[var(--border-strong)] bg-white text-[12px] font-semibold text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--surface-secondary)] sm:min-h-[36px]"
               >
                 Calculate Pre-Departure Top-Up
               </button>
@@ -615,7 +651,7 @@ export function ChargingPage() {
       {/* Preventive Charging Duration Modal */}
       {showPreventiveModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
+          className="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-900/45 p-4"
           onClick={() => setShowPreventiveModal(false)}
         >
           <div

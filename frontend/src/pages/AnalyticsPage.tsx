@@ -5,11 +5,21 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Legend,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+import {
+  evaluateFleetTcoApi,
+  getBackendMlStatus,
+  isTrainedMlSource,
+  predictBatteryAgingApi,
+  type BackendMlStatusResponse,
+  type BatteryAgingApiResponse,
+  type FleetTcoApiResponse,
+} from "../api/optimization";
 import { getCommercialEnergyHistory, getCommercialSummary } from "../api/telemetry";
 import { ProvenanceBadge } from "../components/ProvenanceBadge";
 import { useAppState } from "../context/AppStateContext";
@@ -23,13 +33,77 @@ export function AnalyticsPage() {
     fleetOptResult,
     baselineOptResult,
     chargingSessions,
+    setRoleMode,
   } = useAppState();
 
   const [showHistorical, setShowHistorical] = useState(false);
   const [truckASummary, setTruckASummary] = useState<any>(null);
   const [truckAIntervals, setTruckAIntervals] = useState<any[]>([]);
+  const [hybridStatus, setHybridStatus] = useState<BackendMlStatusResponse | null>(null);
+  const [agingPreview, setAgingPreview] = useState<BatteryAgingApiResponse | null>(null);
+  const [tcoPreview, setTcoPreview] = useState<FleetTcoApiResponse | null>(null);
+  const [advancedLoading, setAdvancedLoading] = useState(false);
 
   const activeOpt = fleetOptResult ?? baselineOptResult;
+
+  useEffect(() => {
+    void getBackendMlStatus()
+      .then((res) => setHybridStatus(res))
+      .catch(() => setHybridStatus(null));
+  }, []);
+
+  const loadAdvancedMlDetails = async () => {
+    if (advancedLoading) return;
+    setAdvancedLoading(true);
+    try {
+      const [aging, tco] = await Promise.all([
+        predictBatteryAgingApi({
+          chemistry: "NMC",
+          cell_format: "pouch",
+          current_equivalent_full_cycles: 320,
+          operating_temp_c: 34,
+          charge_c_rate: 1.0,
+          discharge_c_rate: 1.2,
+          dod_pct: 65,
+          soc_mean_pct: 55,
+          vehicle_nominal_battery_kwh: 30,
+          trip_battery_energy_kwh: Math.max(2, totalBatchEnergyKwh || 4.5),
+        }),
+        evaluateFleetTcoApi({
+          vehicle_id: "EV-07",
+          nominal_battery_kwh: 30,
+          start_soc_pct: 31,
+          payload_kg: 180,
+          deadline_min: 60,
+          battery_chemistry: "NMC",
+          routes: [
+            {
+              route_id: "route-1",
+              route_name: "Wardha Corridor (Primary)",
+              distance_km: 16.06,
+              duration_min: 32,
+              avg_speed_kmh: 30.1,
+              ambient_temp_c: 33,
+            },
+            {
+              route_id: "route-2",
+              route_name: "Hingna Bypass (Alternative)",
+              distance_km: 18.2,
+              duration_min: 38,
+              avg_speed_kmh: 28.7,
+              ambient_temp_c: 33,
+            },
+          ],
+        }),
+      ]);
+      setAgingPreview(aging);
+      setTcoPreview(tco);
+    } catch {
+      // keep silent non-fatal if offline
+    } finally {
+      setAdvancedLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (!showHistorical || truckAIntervals.length > 0) return;
@@ -95,14 +169,17 @@ export function AnalyticsPage() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => navigate("/resilience")}
-            className="h-9 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface-card)] px-3 text-[12px] font-semibold text-[var(--text-secondary)]"
+            onClick={() => navigate("/executive")}
+            className="h-9 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface-card)] px-3 text-[12px] font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)]"
           >
-            Open Resilience Lab
+            Administrator Overview
           </button>
           <button
             type="button"
-            onClick={() => navigate("/")}
+            onClick={() => {
+              setRoleMode("manager");
+              navigate("/");
+            }}
             className="h-9 rounded-[6px] bg-[var(--brand-action)] px-3.5 text-[12px] font-semibold text-white hover:bg-[var(--brand-hover)]"
           >
             Command Center
@@ -124,7 +201,7 @@ export function AnalyticsPage() {
           </div>
           <ProvenanceBadge
             source={
-              activeOpt?.energy_source === "trained_ml_model"
+              isTrainedMlSource(activeOpt?.energy_source)
                 ? "Predicted — ML"
                 : "Predicted — Physics"
             }
@@ -133,30 +210,42 @@ export function AnalyticsPage() {
         </div>
 
         <div className="grid gap-3 md:grid-cols-3 tabular-nums">
-          <div className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] p-3">
-            <div className="text-[12px] font-medium text-[var(--text-secondary)]">
-              Expected Batch Energy ({activeOpt?.assignments.length ?? 0} deliveries)
+          <div className="flex h-full flex-col justify-between rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] p-3">
+            <div>
+              <div className="text-[12px] font-medium text-[var(--text-secondary)]">
+                Expected Batch Energy ({activeOpt?.assignments.length ?? 0} deliveries)
+              </div>
+              <div className="mt-0.5 text-[24px] font-semibold text-[var(--text-primary)]">
+                {totalBatchEnergyKwh} kWh
+              </div>
             </div>
-            <div className="mt-0.5 text-[24px] font-semibold text-[var(--text-primary)]">
-              {totalBatchEnergyKwh} kWh
-            </div>
-          </div>
-          <div className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] p-3">
-            <div className="text-[12px] font-medium text-[var(--text-secondary)]">
-              Conservative Planning Energy
-            </div>
-            <div className="mt-0.5 text-[24px] font-semibold text-[var(--brand-action)]">
-              {totalConservativeKwh} kWh
+            <div className="mt-1 text-[11px] text-[var(--text-muted)]">
+              Model point estimate across batch
             </div>
           </div>
-          <div className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] p-3">
-            <div className="text-[12px] font-medium text-[var(--text-secondary)]">
-              Planned Charging Utilization
+          <div className="flex h-full flex-col justify-between rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] p-3">
+            <div>
+              <div className="text-[12px] font-medium text-[var(--text-secondary)]">
+                Conservative Planning Energy
+              </div>
+              <div className="mt-0.5 text-[24px] font-semibold text-[var(--brand-action)]">
+                {totalConservativeKwh} kWh
+              </div>
             </div>
-            <div className="mt-0.5 text-[24px] font-semibold text-[var(--text-primary)]">
-              {totalPlannedChargeKwh} kWh
+            <div className="mt-1 text-[11px] text-[var(--text-muted)]">
+              Includes Conformal / safety margin
             </div>
-            <div className="text-[11px] text-[var(--text-secondary)]">
+          </div>
+          <div className="flex h-full flex-col justify-between rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] p-3">
+            <div>
+              <div className="text-[12px] font-medium text-[var(--text-secondary)]">
+                Planned Charging Utilization
+              </div>
+              <div className="mt-0.5 text-[24px] font-semibold text-[var(--text-primary)]">
+                {totalPlannedChargeKwh} kWh
+              </div>
+            </div>
+            <div className="mt-1 text-[11px] text-[var(--text-secondary)]">
               {chargingSessions.length} scheduled sessions · {totalPlannedChargeMin} min total bay time
             </div>
           </div>
@@ -175,15 +264,23 @@ export function AnalyticsPage() {
                 }))}
               >
                 <CartesianGrid strokeDasharray="3 3" stroke="#e3e8ed" />
-                <XAxis dataKey="vehicle" tick={{ fontSize: 11 }} />
+                <XAxis dataKey="vehicle" interval={0} tick={{ fontSize: 11 }} />
                 <YAxis tick={{ fontSize: 11 }} unit=" kWh" />
                 <Tooltip />
-                <Bar dataKey="predicted" name="Expected Energy (kWh)" fill="#087f7b" radius={[4, 4, 0, 0]} />
+                <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "4px" }} />
+                <Bar
+                  dataKey="predicted"
+                  name="Expected Energy (kWh)"
+                  fill="#08776d"
+                  radius={[4, 4, 0, 0]}
+                  isAnimationActive={false}
+                />
                 <Bar
                   dataKey="conservative"
                   name="Conservative Margin Energy (kWh)"
-                  fill="#0ea5a0"
+                  fill="#45c5b4"
                   radius={[4, 4, 0, 0]}
+                  isAnimationActive={false}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -279,6 +376,7 @@ export function AnalyticsPage() {
                   <XAxis dataKey="stage" tick={{ fontSize: 10 }} />
                   <YAxis tick={{ fontSize: 10 }} />
                   <Tooltip />
+                  <Legend wrapperStyle={{ fontSize: "11px", paddingTop: "4px" }} />
                   <Bar dataKey="conflicts" name="Charging Conflicts" fill="#d97706" radius={[4, 4, 0, 0]} />
                   <Bar dataKey="energy" name="Predicted Energy (kWh)" fill="#087f7b" radius={[4, 4, 0, 0]} />
                 </BarChart>
@@ -292,7 +390,10 @@ export function AnalyticsPage() {
             </span>
             <button
               type="button"
-              onClick={() => navigate("/resilience")}
+              onClick={() => {
+                setRoleMode("manager");
+                navigate("/resilience");
+              }}
               className="h-8 rounded-[6px] bg-[var(--brand-action)] px-3 font-semibold text-white"
             >
               Launch Resilience Demo
@@ -339,6 +440,73 @@ export function AnalyticsPage() {
           <strong>6–92 km</strong> distance and <strong>4–375 min</strong> trip duration. Held-out conservative-margin coverage is{" "}
           <strong>{coveragePct}%</strong> (below 95%). Inputs outside training bounds return <em>Prediction Unverified</em> rather than being marked feasible, and applying this model to light commercial vans (Tata Ace EV) is strictly an external proxy.
         </div>
+
+        {hybridStatus?.ml_service_reachable && (
+          <div className="space-y-2.5 rounded-[8px] border border-[#b6e4de] bg-[#effaf8] p-3.5 text-[12px] text-[#0c4a47]">
+            <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
+              <span>
+                Advanced Hybrid Conformal ML Bridge Online ({hybridStatus.model_version ?? "v1"})
+              </span>
+              <span className="rounded bg-[#08776d]/10 px-2 py-0.5 text-[11px] font-medium">
+                Active Batch Source: {activeOpt?.energy_source ?? "Conformal CQR"}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-3 text-[11px]">
+              <span>Conformal CQR: {hybridStatus.models_loaded?.conformal_quantile_xgboost ? "Loaded" : "Off"}</span>
+              <span>Hybrid Residual XGB: {hybridStatus.models_loaded?.hybrid_physics_residual_xgboost ? "Loaded" : "Off"}</span>
+              <span>BatteryLife Li-ion Aging: {hybridStatus.models_loaded?.batterylife_li_ion_aging_xgboost ? "Loaded" : "Off"}</span>
+              <span>Online Kalman DB: {hybridStatus.models_loaded?.online_sqlite_kalman_db ? "Connected" : "Cold Start"}</span>
+            </div>
+
+            <details className="rounded-[6px] border border-[#b6e4de] bg-white px-3 py-2">
+              <summary
+                onClick={() => {
+                  if (!agingPreview && !tcoPreview) void loadAdvancedMlDetails();
+                }}
+                className="cursor-pointer font-semibold text-[#087f7b]"
+              >
+                {advancedLoading
+                  ? "Computing Live Battery Aging & Fleet TCO…"
+                  : "Expand Battery Aging (Estimated SOH) & Fleet TCO Breakdown"}
+              </summary>
+
+              {(agingPreview || tcoPreview) && (
+                <div className="mt-2.5 grid gap-3 sm:grid-cols-2 tabular-nums">
+                  {agingPreview && (
+                    <div className="space-y-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] p-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[var(--text-primary)]">BatteryLife Li-ion Aging</span>
+                        <ProvenanceBadge source="Estimated SOH" compact />
+                      </div>
+                      <div className="text-[11px] text-[var(--text-secondary)]">
+                        Est. Pack SOH: <strong className="text-[var(--text-primary)]">{agingPreview.estimated_soh.toFixed(2)}%</strong> · Uncertainty ±{agingPreview.degradation_uncertainty.toFixed(2)}%
+                      </div>
+                      <div className="text-[11px] text-[var(--text-secondary)]">
+                        Remaining Cap: <strong>{agingPreview.expected_remaining_capacity.toFixed(2)} kWh</strong>
+                        {agingPreview.battery_wear_cost != null ? ` · Trip Wear: $${agingPreview.battery_wear_cost.toFixed(2)} USD` : ""}
+                      </div>
+                    </div>
+                  )}
+
+                  {tcoPreview && (
+                    <div className="space-y-1 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] p-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[var(--text-primary)]">Multi-Objective TCO (Nagpur Corridor)</span>
+                        <ProvenanceBadge source="Conformal Upper Bound" compact />
+                      </div>
+                      <div className="text-[11px] text-[var(--text-secondary)]">
+                        Lowest Modeled TCO: <strong className="text-[var(--brand-action)]">{tcoPreview.minimum_estimated_tco_route_id}</strong> (${tcoPreview.total_estimated_cost.toFixed(2)} USD)
+                      </div>
+                      <div className="text-[11px] text-[var(--text-secondary)]">
+                        Grid Energy: ${tcoPreview.electricity_cost.toFixed(2)} · Pack Wear: ${tcoPreview.estimated_battery_wear_cost.toFixed(2)} · SLA Penalty: ${tcoPreview.configured_sla_penalty.toFixed(2)}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </details>
+          </div>
+        )}
 
         {/* Expandable Commercial Truck Historical Data */}
         <div className="border-t border-[var(--border-subtle)] pt-2">

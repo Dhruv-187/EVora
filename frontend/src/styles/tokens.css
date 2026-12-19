@@ -1,46 +1,46 @@
 :root {
   --surface-sidebar: #0f1f2b;
-  --text-primary: #102430;
-  --text-secondary: #526775;
-  --text-muted: #5b6c75;
+  --text-primary: #0f1f2b;
+  --text-secondary: #5b6b78;
+  --text-muted: #64748b;
   --surface-application: #f3f5f7;
   --surface-card: #ffffff;
   --surface-elevated: #eff3f6;
   --surface-hover: #e8f6f5;
   --surface-secondary: #f8fafc;
 
-  --brand-action: #08776d;
-  --brand-hover: #065e56;
-  --brand-pressed: #054d47;
-  --brand-primary: #0ea5a0;
+  --brand-action: #087f7b;
+  --brand-hover: #066966;
+  --brand-pressed: #065f5b;
+  --brand-primary: #087f7b;
   --brand-on-primary: #ffffff;
-  --brand-selected: #eaf6f3;
+  --brand-selected: #e8f6f5;
 
-  --border-subtle: #d9e2e6;
-  --border-strong: #c5d1d7;
+  --border-subtle: #e3e8ed;
+  --border-strong: #ccd5de;
 
-  --navigation-accent: #45c5b4;
-  --navigation-border: #223746;
+  --navigation-accent: #3bd2c4;
+  --navigation-border: #263c4a;
   --navigation-primary: #f2f6fa;
-  --navigation-raised: #172b3a;
-  --navigation-secondary: #bdcdd6;
-  --navigation-selected: #1b434d;
+  --navigation-raised: #192d3c;
+  --navigation-secondary: #a9bdca;
+  --navigation-selected: #16404a;
 
-  --route-alternative: #7c3aed;
+  --route-alternative: #6d28d9;
 
-  --status-critical: #b42318;
-  --status-critical-surface: #fef2f2;
+  --status-critical: #d92d20;
+  --status-critical-surface: #fef3f2;
   --status-critical-text: #b42318;
 
-  --status-warning: #b45309;
-  --status-warning-surface: #fff4e5;
-  --status-warning-text: #8d4514;
+  --status-warning: #f79009;
+  --status-warning-surface: #fffaeb;
+  --status-warning-text: #92400e;
 
-  --status-success: #087568;
-  --status-success-surface: #eaf6f3;
-  --status-success-text: #087568;
+  --status-success: #12b76a;
+  --status-success-surface: #ecfdf3;
+  --status-success-text: #067647;
 
-  --status-information: #1d4ed8;
+  --status-information: #2e6fdb;
 
   --radius-6: 6px;
   --radius-8: 8px;
@@ -54,7 +54,7 @@
 }
 
 :focus-visible {
-  outline: 3px solid #45c5b4;
+  outline: 2.5px solid #087f7b;
   outline-offset: 2px;
 }
 
@@ -65,6 +65,18 @@
 .touch-target {
   min-height: 44px;
   min-width: 44px;
+}
+
+@media (max-width: 767px) {
+  .mobile-touch {
+    min-height: 44px;
+  }
+
+  .leaflet-control-zoom a {
+    width: 38px !important;
+    height: 38px !important;
+    line-height: 36px !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

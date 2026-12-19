@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CheckCircle2, Navigation, Play, RefreshCw, Sparkles, X } from "lucide-react";
 import { extractApiError } from "../api/client";
+import { isTrainedMlSource } from "../api/optimization";
 import { calculateDetour } from "../api/routing";
 import { useAppState } from "../context/AppStateContext";
 import { NagpurMap } from "./NagpurMap";
@@ -63,7 +64,7 @@ export function OperationalModals() {
       {/* 1. Optimize Fleet Recommendations Modal (47:2378) */}
       {activeModal === "optimize" && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
+          className="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-900/45 p-4"
           onClick={() => setActiveModal(null)}
         >
           <div
@@ -165,7 +166,7 @@ export function OperationalModals() {
                     </span>
                     <ProvenanceBadge
                       source={
-                        fleetOptResult.energy_source === "trained_ml_model"
+                        isTrainedMlSource(fleetOptResult.energy_source)
                           ? "Predicted — ML"
                           : "Predicted — Physics"
                       }
@@ -182,8 +183,8 @@ export function OperationalModals() {
                       )
                       .toFixed(1)}{" "}
                     kWh · Prediction source:{" "}
-                    {fleetOptResult.energy_source === "trained_ml_model"
-                      ? "ML Model Proxy"
+                    {isTrainedMlSource(fleetOptResult.energy_source)
+                      ? fleetOptResult.energy_source
                       : "Physics Estimate"}
                   </div>
                 </div>
@@ -227,7 +228,7 @@ export function OperationalModals() {
       {/* 2. EV-07 CS-09 Diversion Review & Demo Approval (47:2438) */}
       {activeModal === "diversion" && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
+          className="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-900/45 p-4"
           onClick={() => setActiveModal(null)}
         >
           <div
@@ -297,7 +298,7 @@ export function OperationalModals() {
       {/* 3. EV-07 Candidate Route Comparison Modal (67:3346 / 27:4333) */}
       {activeModal === "route-comparison" && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
+          className="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-900/45 p-4"
           onClick={() => setActiveModal(null)}
         >
           <div
@@ -450,7 +451,7 @@ export function OperationalModals() {
       {/* 4. Station Inspection Modal (47:2447 CS-09 / CS-12 / CS-19) */}
       {station && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
+          className="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-900/45 p-4"
           onClick={() => setInspectedStationId(null)}
         >
           <div
