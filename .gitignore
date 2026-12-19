@@ -1,0 +1,16 @@
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Virtual environments & secrets
+.venv/
+venv/
+env/
+.env
+
+# Large raw eVED weekly telemetry archives & EVora raw downloaded datasets
+data/raw/eved/eVED_*_week.csv
+ml/advanced_ev_intelligence/data/raw/
+*.part

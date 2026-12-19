@@ -1,0 +1,38 @@
+{
+  "model_version": "1.0.0-evora-hybrid",
+  "exported_at_utc": "2026-12-19T19:15:04.808872+00:00",
+  "evaluation_passed": true,
+  "master_evaluation_report": "C:\\Users\\Rudra\\.gemini\\antigravity\\scratch\\ev-battery-intelligence\\ml\\advanced_ev_intelligence\\evaluation\\reports\\master_evaluation_report.json",
+  "artifacts": [
+    {
+      "artifact_name": "hybrid_physics_residual_xgb.joblib",
+      "path": "C:\\Users\\Rudra\\.gemini\\antigravity\\scratch\\ev-battery-intelligence\\ml\\advanced_ev_intelligence\\artifacts\\hybrid_physics_residual_xgb.joblib",
+      "size_bytes": 335953,
+      "sha256": "96621b211b9bfd97c1881fdbeaf8bea7e90716c4fe9f8de2ec1cac55c592f689"
+    },
+    {
+      "artifact_name": "energy_comparative_baselines.joblib",
+      "path": "C:\\Users\\Rudra\\.gemini\\antigravity\\scratch\\ev-battery-intelligence\\ml\\advanced_ev_intelligence\\artifacts\\energy_comparative_baselines.joblib",
+      "size_bytes": 355688,
+      "sha256": "e48045a09ed95a767da8589df4e5fc8c43bb236ffa7e254b755db83ff58d326e"
+    },
+    {
+      "artifact_name": "quantile_residual_xgb.joblib",
+      "path": "C:\\Users\\Rudra\\.gemini\\antigravity\\scratch\\ev-battery-intelligence\\ml\\advanced_ev_intelligence\\artifacts\\quantile_residual_xgb.joblib",
+      "size_bytes": 1331776,
+      "sha256": "27933e6c2c473836f0ea5a526ab64d6d51bd3a8797a731c40f556f58ca7cf5fc"
+    },
+    {
+      "artifact_name": "conformal_calibration.joblib",
+      "path": "C:\\Users\\Rudra\\.gemini\\antigravity\\scratch\\ev-battery-intelligence\\ml\\advanced_ev_intelligence\\artifacts\\conformal_calibration.joblib",
+      "size_bytes": 2538,
+      "sha256": "9458923faa0f5151b6ed78f89b1618f96e0610760ca456fac365ee6e93e777e8"
+    },
+    {
+      "artifact_name": "battery_aging_xgb.joblib",
+      "path": "C:\\Users\\Rudra\\.gemini\\antigravity\\scratch\\ev-battery-intelligence\\ml\\advanced_ev_intelligence\\artifacts\\battery_aging_xgb.joblib",
+      "size_bytes": 750235,
+      "sha256": "16a026e2af9bd07462f5a12a2a047757f2340f79dcfc7d3364b774388e9eac2e"
+    }
+  ]
+}

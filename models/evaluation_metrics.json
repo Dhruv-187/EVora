@@ -1,0 +1,59 @@
+{
+  "evaluated_at_utc": "2026-12-19T07:59:20.665922+00:00",
+  "dataset_path": "C:\\Users\\Rudra\\.gemini\\antigravity\\scratch\\ev-battery-intelligence\\data\\processed\\ev_segments_processed.csv",
+  "total_samples": 486,
+  "train_samples": 394,
+  "test_samples": 92,
+  "unique_trip_groups": 175,
+  "models": {
+    "random_forest": {
+      "cv_5fold": {
+        "mae_kwh_mean": 0.10008,
+        "mae_kwh_std": 0.01619,
+        "rmse_kwh_mean": 0.15866,
+        "rmse_kwh_std": 0.0315,
+        "r2_mean": 0.85013,
+        "r2_std": 0.03361
+      },
+      "train": {
+        "mae_kwh": 0.04217,
+        "rmse_kwh": 0.06895,
+        "r2": 0.97248,
+        "median_ae_kwh": 0.02656,
+        "mape_pct": 10.65
+      },
+      "test": {
+        "mae_kwh": 0.10943,
+        "rmse_kwh": 0.18168,
+        "r2": 0.79496,
+        "median_ae_kwh": 0.07321,
+        "mape_pct": 24.82
+      }
+    },
+    "xgboost": {
+      "cv_5fold": {
+        "mae_kwh_mean": 0.09811,
+        "mae_kwh_std": 0.02029,
+        "rmse_kwh_mean": 0.1646,
+        "rmse_kwh_std": 0.04912,
+        "r2_mean": 0.84106,
+        "r2_std": 0.05234
+      },
+      "train": {
+        "mae_kwh": 0.01623,
+        "rmse_kwh": 0.02279,
+        "r2": 0.99699,
+        "median_ae_kwh": 0.01186,
+        "mape_pct": 4.59
+      },
+      "test": {
+        "mae_kwh": 0.10504,
+        "rmse_kwh": 0.17618,
+        "r2": 0.80717,
+        "median_ae_kwh": 0.06246,
+        "mape_pct": 22.08
+      }
+    }
+  },
+  "selected_best_model": "xgboost"
+}

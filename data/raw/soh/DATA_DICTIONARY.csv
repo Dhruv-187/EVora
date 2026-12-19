@@ -1,0 +1,28 @@
+Column,Meaning,Unit / Example
+Battery_ID,Battery identifier,"g1, v4, v5, w8, w9, w10"
+Cycling_Test,Cycling test identifier,Cycling_1 etc.
+Cycle_Index,Battery cycle number,Integer
+Cycle_Date,Timestamp of cycle data,Datetime
+Voltage_Mean,Mean voltage during cycle,V
+Voltage_Min,Minimum voltage during cycle,V
+Voltage_Max,Maximum voltage during cycle,V
+Current_Mean,Mean current during cycle,A
+Current_Min,Minimum current during cycle,A
+Current_Max,Maximum current during cycle,A
+Temperature_Mean,Mean auxiliary temperature,°C
+Temperature_Min,Minimum auxiliary temperature,°C
+Temperature_Max,Maximum auxiliary temperature,°C
+Charge_Capacity_Max,Maximum recorded charge capacity,Ah
+Discharge_Capacity_Max,Maximum recorded discharge capacity,Ah
+Charge_Energy_Max,Maximum recorded charge energy,Wh
+Discharge_Energy_Max,Maximum recorded discharge energy,Wh
+Power_Mean,Mean electrical power,W
+Capacity_Ratio_Mean,Mean discharge/charge capacity ratio,Ratio
+Energy_Efficiency_Mean,Mean discharge/charge energy ratio,Ratio
+Data_Points,Number of raw observations in cycle,Count
+RPT,Most recent RPT available at or before cycle,RPT_1 etc.
+RPT_Number,Numerical RPT index,Integer
+Capacity_Ah,RPT measured discharge capacity,Ah
+Reference_Capacity_Ah,First observed RPT capacity for that battery,Ah
+SOH_Percent,Capacity relative to first observed RPT capacity,%
+Days_Since_RPT,Days from associated RPT date to cycle,Days
