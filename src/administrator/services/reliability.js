@@ -94,13 +94,19 @@ export async function evaluateCandidateRoutes({
   };
 
   const evaluations = [];
+  let resolvedEnergySource = "mathematical_fallback";
   for (const route of routes) {
-    const energyEst = estimator.estimateKwh({
+    const energyEst = await estimator.estimateKwhAsync({
       vehicle,
       distanceKm: route.distance_km,
+      durationMin: route.duration_min,
       payloadKg,
       trafficFactor,
     });
+    if (energyEst.source === "member3_ml") {
+      resolvedEnergySource = "member3_ml";
+    }
+    warnings.push(...(energyEst.warnings || []));
 
     const alongRes = await analyzeRouteChargers(
       {
@@ -180,6 +186,11 @@ export async function evaluateCandidateRoutes({
       distance_km: route.distance_km,
       duration_min: route.duration_min,
       estimated_energy_kwh: energyEst.energyKwh,
+      conservative_energy_kwh: energyEst.conservativeEnergyKwh,
+      energy_margin_kwh: energyEst.energyMarginKwh,
+      prediction_source: energyEst.predictionSource,
+      provenance_label: energyEst.provenanceLabel,
+      within_training_range: energyEst.withinTrainingRange,
       arrival_soc_without_charge_pct: feas.arrivalSocWithoutChargePct,
       is_battery_feasible: feas.isBatteryFeasible,
       is_deadline_feasible: isDeadlineFeasible,
@@ -206,16 +217,16 @@ export async function evaluateCandidateRoutes({
     return a.total_trip_duration_min - b.total_trip_duration_min;
   });
 
-  if (estimator.source === "mathematical_fallback") {
+  if (resolvedEnergySource === "mathematical_fallback") {
     warnings.push(
-      "Energy predictions use mathematical_fallback until Member 3's ML endpoint is integrated."
+      "Energy predictions use mathematical_fallback until Member 3's ML service is running."
     );
   }
 
   return {
     evaluations,
     recommendedRouteId: evaluations[0]?.route_id ?? null,
-    energySource: estimator.source,
+    energySource: resolvedEnergySource,
     warnings: [...new Set(warnings)],
   };
 }

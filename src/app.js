@@ -21,6 +21,11 @@ export function createApp() {
         "POST /resilience/simulate",
         "POST /fleet/replan",
         "POST /charging/schedule",
+        "GET  /ml/status",
+        "POST /battery/aging/predict",
+        "POST /battery/analyze",
+        "POST /fleet/tco/evaluate",
+        "POST /vehicle-adaptation/update",
       ],
       driver_endpoints: [
         "POST /routes/plan-with-charging",

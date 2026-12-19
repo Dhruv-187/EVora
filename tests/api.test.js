@@ -167,3 +167,26 @@ test("POST /fleet/optimize, /resilience/simulate, and /fleet/replan work end-to-
     }
   }
 });
+
+test("GET /ml/status and POST /battery/analyze handle offline ML cleanly", async () => {
+  const statusResp = await fetch(`${baseUrl}/ml/status`);
+  assert.equal(statusResp.status, 200);
+  const statusBody = await statusResp.json();
+  assert.equal(typeof statusBody.ml_service_reachable, "boolean");
+
+  const batResp = await fetch(`${baseUrl}/battery/analyze`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      vehicle_id: "EV-01",
+      nominal_capacity_kwh: 60,
+      usable_capacity_ratio: 0.92,
+      current_soc_pct: 50,
+      reserve_soc_pct: 15,
+      measured_soh_pct: 95,
+    }),
+  });
+  assert.equal(batResp.status, 200);
+  const batBody = await batResp.json();
+  assert.ok(batBody.effective_usable_capacity_kwh > 0);
+});

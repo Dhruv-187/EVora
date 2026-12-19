@@ -53,4 +53,10 @@ export const settings = {
   nominatimBaseUrl: (process.env.NOMINATIM_BASE_URL || "https://nominatim.openstreetmap.org").trim(),
   nominatimUserAgent: (process.env.NOMINATIM_USER_AGENT || "VoltRoute-RouteIntel/1.0").trim(),
   nominatimTimeoutMs: toNum(process.env.NOMINATIM_TIMEOUT_SEC, 10) * 1000,
+
+  // Member 3 — EVora Advanced Hybrid ML Intelligence Service (opti-battery-intelligence)
+  mlServiceUrl: (process.env.ML_SERVICE_URL || "http://127.0.0.1:8000").trim().replace(/\/+$/, ""),
+  mlEnabled: toBool(process.env.ML_ENABLED, true),
+  mlAdvancedMode: toBool(process.env.ML_ADVANCED_MODE, true),
+  mlTimeoutMs: toNum(process.env.ML_TIMEOUT_SEC, 5) * 1000,
 };

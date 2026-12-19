@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import http from "node:http";
 import test from "node:test";
 import { buildChargingSchedule } from "../src/administrator/services/scheduler.js";
 import { estimateChargeDuration } from "../src/shared/services/durationModel.js";
@@ -189,4 +190,57 @@ test("fallback routes, matrix TSP order, energy fallback, and feasibility", () =
   const prev = evaluateBatteryFeasibility({ vehicle: v, energyKwh: 9, hasReachableCharger: true });
   assert.equal(prev.needsPreventiveCharging, true);
   assert.equal(prev.needsMandatoryCharging, false);
+});
+
+test("energyAdapter queries EVora conformal ML and falls back safely when offline", async () => {
+  const mockServer = http.createServer((req, res) => {
+    if (req.method === "POST" && req.url === "/energy/predict/conformal") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify({
+          physics_energy_kwh: 8.1,
+          expected_energy_kwh: 8.95,
+          conservative_energy_kwh: 10.42,
+          energy_margin_kwh: 1.47,
+          prediction_source: "hybrid_physics_residual_conformal",
+          provenance_label: "Trained ML + Conformal Calibration",
+          within_training_range: true,
+          vehicle_adaptation_status: "kalman_adapted",
+          warnings: [],
+        })
+      );
+      return;
+    }
+    res.writeHead(404).end();
+  });
+
+  await new Promise((resolve) => mockServer.listen(0, "127.0.0.1", resolve));
+  const mlUrl = `http://127.0.0.1:${mockServer.address().port}`;
+
+  try {
+    const est = getEnergyEstimator({ mlServiceUrl: mlUrl, mlEnabled: true, mlAdvancedMode: true });
+    const mlOut = await est.estimateKwhAsync({
+      vehicle: { vehicle_id: "EV-1", battery_capacity_kwh: 60, max_payload_kg: 1000, current_soc_pct: 70 },
+      distanceKm: 35,
+      payloadKg: 400,
+    });
+    assert.equal(mlOut.source, "member3_ml");
+    assert.equal(mlOut.energyKwh, 8.95);
+    assert.equal(mlOut.conservativeEnergyKwh, 10.42);
+    assert.equal(mlOut.provenanceLabel, "Trained ML + Conformal Calibration");
+    assert.equal(mlOut.withinTrainingRange, true);
+  } finally {
+    await new Promise((resolve) => mockServer.close(resolve));
+  }
+
+  // Now verify safe fallback when ML server is closed/unreachable
+  const offlineEst = getEnergyEstimator({ mlServiceUrl: mlUrl, mlEnabled: true, mlAdvancedMode: true });
+  const fbOut = await offlineEst.estimateKwhAsync({
+    vehicle: { vehicle_id: "EV-1", battery_capacity_kwh: 60, max_payload_kg: 1000, consumption_kwh_per_km: 0.22 },
+    distanceKm: 35,
+    payloadKg: 400,
+  });
+  assert.equal(fbOut.source, "mathematical_fallback");
+  assert.ok(fbOut.energyKwh > 0);
+  assert.ok(fbOut.warnings.length >= 1);
 });
