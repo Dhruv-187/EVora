@@ -1,0 +1,201 @@
+================================================================================
+EVORA — CODING AGENT IMPLEMENTATION PROMPT
+MEMBER 3: ML & BATTERY INTELLIGENCE
+================================================================================
+Target Branch: feature/ml-hybrid-integration (branched from origin/feature/battery-intelligence)
+Deadline: 05:00 AM IST (Feature & API integration freeze: 04:00 AM IST)
+Service Owned: Python + FastAPI Battery Engine (Port 8003, team-worktrees/battery/battery-intelligence)
+Reference Model Worktree: team-worktrees/opti-battery (branch opti-battery-intelligence)
+
+================================================================================
+1. EVORA PROJECT CONTEXT
+================================================================================
+EVora runs a live FastAPI service (`:8003`) consumed by BOTH:
+1. Frontend `frontend/src/api/battery.ts` & `frontend/src/api/telemetry.ts`
+   (`/energy/predict`, `/battery/analyze`, `/model/info`, `/commercial/*`, `/monitor/*`)
+2. Express Backend `src/shared/services/energyAdapter.js` (via `BATTERY_SERVICE_URL=http://127.0.0.1:8003`,
+   calling `POST /energy/predict` with `{ vehicle_type, distance_km, duration_min, historical_trips? }`)
+
+Meanwhile, `team-worktrees/opti-battery/ml/advanced_ev_intelligence/` contains a
+newly trained Hybrid Physics-Residual XGBoost + Split-Conformal CQR + Online SQLite
+Kalman Adapter + BatteryLife Li-Ion Aging XGBoost suite, PLUS `ml-battery` XGBoost
+micro-segment models (`xgboost_energy_model.joblib`).
+
+CRITICAL DIRECTIVE:
+**Do NOT replace a validated running model with an unintegrated or schema-breaking
+model simply because it is more advanced.** Inspect empirical validation bounds first!
+
+================================================================================
+2. YOUR ASSIGNED RESPONSIBILITY
+================================================================================
+You own the Python + FastAPI Battery & ML service on Port `8003`:
+- Preserve 100% of existing working `:8003` endpoints and JSON response contracts
+  used by React and Express (`/health`, `/model/info`, `/energy/predict`,
+  `/battery/analyze`, `/vehicles`, `/telemetry/*`, `/commercial/*`, `/charging/estimate`,
+  `/monitor/*`).
+- Audit `opti-battery/ml/advanced_ev_intelligence` honestly against your running
+  Roewe E50 Linear Regression + `predict_from_vehicle_history` (`>=5` trips) baseline,
+  and mount validated hybrid & two-vehicle reserve validation cleanly as **additive**
+  capabilities without breaking `:8003`!
+- Support **two-vehicle Continuity reserve feasibility checking** (`POST /battery/relay-check`)
+  so Member 4 can verify BOTH `EV-07` (to hub + return) and `EV-12` (hub + Urgent #1024 +
+  own order + return) maintain safety floors cleanly on the backend.
+- Eliminate startup/runtime crash hazards (gitignored missing `ev_trips.csv`, missing `httpx`
+  in test runner, explicit LCV/eHGV domain suitability warnings).
+
+================================================================================
+3. EXISTING IMPLEMENTATION & MODEL AUDIT (VERIFIED DATA FROM FILES)
+================================================================================
+1. Currently Running FastAPI `:8003` (`team-worktrees/battery/battery-intelligence`):
+   - Model: `Linear Regression` trained on `Roewe E50` passenger EV (`6–92 km`,
+     `MAE 0.857 kWh`, `RMSE 1.292 kWh`, `R² 0.817`, conservative margin `91.54%`).
+   - Falls back cleanly to `predict_from_vehicle_history` (`>=5` valid trips -> 95th percentile
+     quantile rate) and marks `within_training_range: false` when outside training bounds!
+   - Missing local gitignored `datasets/raw/ev_trips.csv` required an uncommitted safety
+     guard in `battery-intelligence/src/telemetry.py` (already patched locally in your
+     worktree — DO NOT lose that guard when committing!).
+
+2. Audited `opti-battery/ml/advanced_ev_intelligence/` Findings:
+   Look closely at `evaluation/reports/master_evaluation_report.json` and
+   `conformal_coverage_report.json` before deciding what to promote:
+   - **WHERE HYBRID WINS CLEARLY:**
+     * Combined test (`n=144`): `hybrid_physics_residual_xgb` achieves `MAE 0.7067 kWh`,
+       `RMSE 1.9406 kWh`, `R² 0.9718` (beating Linear Regression `MAE 1.6022, R² 0.9513`
+       and Direct XGBoost `MAE 1.9119, R² 0.8182`).
+     * Light/Passenger `eVED` (`n=110`): `MAE 0.0933 kWh` with Split-Conformal CQR
+       reaching `96.36%` coverage at `90%` nominal and `98.18%` at `95%` nominal!
+     * Longitudinal physics engine handles payload mass (`curb_mass_kg + payload_kg`),
+       gradient (`elevation_gain_m`), ambient temp (`ambient_temp_c`), & stop ratio cleanly!
+   - **WHERE HYBRID HAS REAL LIMITS (MUST SURFACE HONESTLY):**
+     * Heavy eHGV subgroup (`n_test=34`): empirical conformal coverage drops to **`55.88%`**
+       (`underprediction_rate 44.12%`, `MAE 2.691 kWh`) because `n_cal=11 < 30` fell back to
+       pooled calibration!
+     * Light Commercial Van (`Tata Ace EV`, `21.6 kWh` / `750 kg` payload): NO calibrated
+       Indian LCV training dataset exists yet (`VehicleClassPrior` assumes `curb_mass_kg=2250`,
+       `nominal_battery_kwh=68` unless vehicle overrides are passed!).
+     * Existing `opti-battery/ml/advanced_ev_intelligence/api/schemas.py` uses
+       DIFFERENT field names (`LegacyEnergyPredictRequest`: `distance_km, avg_speed_kmh` vs
+       `:8003` `EnergyRequest`: `vehicle_type, distance_km, duration_min`), and its
+       tests fail under default Python 3.11 if `httpx` is missing (`TestClient` requires `httpx`).
+
+================================================================================
+4. EXACT REQUIRED MODIFICATIONS (PRIORITIZED)
+================================================================================
+
+--- P0 (ESSENTIAL FOR 05:00 AM DEMO) ---
+[P0-M3.1] Commit Existing `telemetry.py` Empty-CSV Resilience Guard on Branch
+- File: `battery-intelligence/src/telemetry.py`
+- Commit the existing graceful `DATA_PATH.exists()` check so FastAPI never crashes
+  on startup when `datasets/raw/ev_trips.csv` is absent (`GET /vehicles` returns `total_vehicles: 0` cleanly).
+
+[P0-M3.2] Expose Validated Additive Hybrid Proxy & Suitability Metadata Without Breaking `/energy/predict`
+- Files: `battery-intelligence/api/main.py`, `battery-intelligence/api/schemas.py`,
+  `battery-intelligence/src/predict.py`, `battery-intelligence/src/battery.py`
+- Keep existing `/energy/predict` and `/battery/analyze` behavior **100% preserved** for
+  `"Roewe E50"` and `historical_trips >= 5`.
+- Add optional request fields cleanly (`payload_kg?: float = 0`, `ambient_temp_c?: float = 32`,
+  `curb_mass_kg?: float`, `battery_capacity_kwh?: float`, `vehicle_class?: str`,
+  `model_preference?: "legacy_lr" | "hybrid_physics_cqr"`) AND add optional non-breaking
+  response fields:
+  * `provenance_label`: e.g., `"Passenger EV Proxy (Roewe E50 LR)"` | `"Vehicle History (>=5 trips)"` | `"Hybrid Physics+Residual CQR"` | `"Out-of-Domain Physics Assumption"`
+  * `model_suitability`: `{ "vehicle_class_matched": bool, "reason": str, "requires_conservative_fallback": bool }`
+- **Smart Validation Gate (Critical!):**
+  * If caller requests `"Tata Ace EV"` / `"Euler HiLoad EV"` (Indian LCV) WITHOUT `>=5`
+    vehicle historical trips: DO NOT report `"trained_ml_model"` as LCV-validated! Either:
+    - Run the Hybrid Physics-Residual + CQR predictor **ONLY IF** loaded cleanly via
+      feature flag AND explicitly return `within_training_range: false` (or `"light_commercial_prior"`)
+      with `provenance_label: "Hybrid Physics Prior (LCV uncalibrated — conservative margin applied)"`
+      and enforce at least the `max(conformal_upper, 1.18 * expected)` conservative buffer!
+    - Or if caller explicitly selects `"Roewe E50"`, run the validated `:8003` LR model
+      unchanged (`MAE 0.857`, `RMSE 1.292`, `R² 0.817`, `91.54%` coverage) with clear
+      note that it is a passenger EV proxy.
+
+[P0-M3.3] Add Multi-Leg / Two-Vehicle Battery Reserve Validation Endpoint (`POST /battery/relay-check`)
+- Files: `battery-intelligence/api/main.py`, `battery-intelligence/api/schemas.py`, `battery-intelligence/src/battery.py`
+- Implement `POST /battery/relay-check` accepting `charge_legs` and `relay_legs` for
+  two vehicles (`sender` `EV-07` and `receiver` `EV-12`), checking SOC at **EVERY
+  intermediate stop and depot return** (`soc >= reserve_floor_pct` and `<= 100%`),
+  returning leg-by-leg `soc_trace_pct`, `required_charge_kwh`, `charge_time_min`, and
+  boolean feasibility flags for Member 4's Continuity endpoint!
+
+--- P1 (IF TIME PERMITS BEFORE 04:00 AM) ---
+[P1-M3.4] Expose `/model/evaluation-summary` Endpoint
+- File: `battery-intelligence/api/main.py`
+- Serve audited JSON metrics for both:
+  1) Active Roewe E50 LR (`MAE 0.857, RMSE 1.292, R² 0.817, coverage 91.54%`)
+  2) Hybrid Physics-Residual XGBoost (`MAE 0.7067, R² 0.9718` combined; passenger `96.36%–98.18%` CQR coverage; heavy eHGV `55.88%` under-coverage warning).
+  Frontend Analytics & Executive Overview can display verified metrics without inventing numbers.
+
+[P1-M3.5] Mount `BatteryLife` Cell-Degradation Estimator behind `/battery/aging/predict`
+- Mount safely from `opti-battery/ml/advanced_ev_intelligence/battery_aging/` ONLY as an
+  additive endpoint (`/battery/aging/predict`), preserving `"Not measured"` on real fleet SOH!
+
+--- P2 (POST-HACKATHON ROADMAP — DO NOT IMPLEMENT TONIGHT) ---
+[P2-M3.6] Collect real Indian 3W/4W LCV telemetry (Tata Ace EV / Mahindra ZEO) to calibrate
+region-specific CQR quantiles (`n_cal >= 30`) and re-enable Kalman parameter updates
+(`theta_vehicle`) after real CAN-bus ingestion.
+
+================================================================================
+5. RELEVANT SOURCE FILES
+================================================================================
+Active Service (`:8003`, `team-worktrees/battery/battery-intelligence/`):
+- `api/main.py`
+- `api/schemas.py`
+- `src/predict.py`
+- `src/battery.py`
+- `src/telemetry.py`
+- `src/commercial_fleet.py`
+- `src/live_monitor.py`
+
+Advanced Reference Modules (`team-worktrees/opti-battery/ml/advanced_ev_intelligence/`):
+- `residual_model/hybrid_predictor.py`
+- `conformal/conformal_quantile.py`
+- `physics/physics_model.py`
+- `battery_aging/aging_model.py`
+- `evaluation/reports/master_evaluation_report.json`
+- `evaluation/reports/conformal_coverage_report.json`
+
+Frontend consumers (read-only): `frontend/src/api/battery.ts`, `frontend/src/pages/FleetPage.tsx`
+
+================================================================================
+6. API CONTRACTS
+================================================================================
+Preserve 100% of existing `:8003` schemas (`POST /energy/predict`, `POST /battery/analyze`,
+`GET /model/info`, `POST /charging/estimate`, `GET /commercial/*`, `WS /monitor/replay/*`).
+New endpoint `POST /battery/relay-check` and additive metadata fields are fully specified
+in `05-API-Integration-Contracts.txt` Section 3.
+
+================================================================================
+7. TESTING REQUIREMENTS
+================================================================================
+1. Ensure `httpx` is installed (`pip install httpx` in venv or document in `requirements.txt`)
+   so `fastapi.testclient.TestClient` tests execute cleanly.
+2. Add unit + API tests verifying:
+   - Startup works cleanly with missing `ev_trips.csv`.
+   - `POST /energy/predict` for `Roewe E50`, `24 km`, `33 min` keeps exact validated output.
+   - `POST /energy/predict` for `Tata Ace EV` WITHOUT historical trips returns clear LCV
+     uncalibrated suitability warning and NEVER falsely asserts `"LCV calibrated"`.
+   - `POST /energy/predict` out-of-range (`135 km`) keeps `within_training_range: false`.
+   - `POST /battery/relay-check` fails EV-07 direct return (breaches `10%` floor at 31% SOC)
+     and fails EV-12 at `20%` starting SOC (`reserve_breach`), while passing default (`70%`).
+
+================================================================================
+8. GIT BRANCH & COMMIT INSTRUCTIONS
+================================================================================
+- Start from `origin/feature/battery-intelligence`:
+  git fetch origin
+  git checkout -b feature/ml-hybrid-integration origin/feature/battery-intelligence
+- Keep existing `models/energy_model.pkl` intact; if cherry-picking modules from
+  `opti-battery`, copy only vetted `.py` + pre-trained `.joblib` artifacts into a clean
+  subpackage — DO NOT retrain models or commit large raw datasets (`.xlsx`, `.parquet`).
+- NEVER commit directly to `main`.
+- Commit cleanly: `feat(ml): keep validated baseline intact, add LCV suitability metadata and relay-check API`
+- Push to: `git push -u origin feature/ml-hybrid-integration`
+
+================================================================================
+9. DEFINITION OF DONE
+================================================================================
+- `:8003` FastAPI starts with zero errors, serves `/health`, passes all legacy React +
+  Express `/energy/predict` and `/battery/analyze` checks, exposes `POST /battery/relay-check`,
+  surfaces honest domain suitability/uncertainty provenance, and passes automated tests.
+================================================================================

@@ -1,0 +1,209 @@
+================================================================================
+EVORA — CODING AGENT IMPLEMENTATION PROMPT
+MEMBER 1: ROUTE INTELLIGENCE
+================================================================================
+Target Branch: feature/route-intelligence-final (branched from origin/feature/backend-updates)
+Deadline: 05:00 AM IST (Feature & API integration freeze: 04:00 AM IST)
+Service Owned: Node.js + Express Ops Engine (Port 8002, team-worktrees/backend-latest)
+
+================================================================================
+1. EVORA PROJECT CONTEXT
+================================================================================
+EVora is a B2B Sustainable EV Fleet Scheduling and Energy Utilization Management
+platform built for mixed-OEM urban EV delivery fleets (Nagpur last-mile scenario).
+The application runs locally across three services:
+- Frontend (React + TypeScript + Leaflet + Vite) on http://localhost:5173
+- Ops Backend (Node.js + Express, "voltroute-api-node") on http://127.0.0.1:8002
+- Battery & ML Engine (Python + FastAPI) on http://127.0.0.1:8003
+
+The frontend is already complete and tested (Command Center, Dispatch, Charging,
+Resilience Lab, EVora Continuity Decision Engine, Mobile Driver App with QR
+incident & parcel custody scanning, and Administrator Executive Overview).
+
+Your core scenario tonight centers on Nagpur freight corridors:
+- Depot / Sitabuldi Central Hub: 21.1498, 79.0882 (Sitabuldi Hub: 21.1484, 79.0840)
+- MIHAN Logistics Park: 21.0385, 79.0370
+- CS-12 Manish Nagar: 21.0842, 79.0748
+- CS-09 Wardha Road Plaza / Authorized Hub: 21.0706, 79.0655
+- CS-19 MIHAN Corridor: 21.0532, 79.0268
+- Hingna MIDC (21.1018, 78.9830), Sadar North (21.1980, 79.0850),
+  Kamptee Hub (21.2150, 79.1800), Besa Cold Chain Depot (21.0825, 79.1135)
+
+================================================================================
+2. YOUR ASSIGNED RESPONSIBILITY
+================================================================================
+You own Route Intelligence across the Express (:8002) backend:
+- Reconcile and verify OpenRouteService (ORS) road routing using the active
+  HeiGIT domain rather than the retired domain returning HTTP 410.
+- Populate offline fallback geocoding for Nagpur logistics hubs (replacing or
+  augmenting the Delhi-only fallback gazetteer).
+- Deliver accurate road-based routes, charging-station detours, multi-stop TSP
+  waypoint ordering, parcel handoff hub routing (EV-07 -> Hub -> Depot, and
+  EV-12 -> Hub -> #1024 -> #1025-B -> Depot), and reliable geometric fallback.
+
+DO NOT overwrite Member 2's OCM/incident/scheduler modules, Member 3's FastAPI ML
+service, or Member 4's Continuity state/approval endpoints. Coordinate only at
+function boundaries (orsClient.js, geocoder.js, detour.js, routeGraph.js).
+
+================================================================================
+3. EXISTING IMPLEMENTATION STATUS (INSPECTED CODEBASE)
+================================================================================
+1. ORS Base URL Split Between Local Worktrees:
+   - `team-worktrees/backend` (detached 3b3573e + uncommitted frontend integration edits)
+     defaults `ORS_BASE_URL` to `https://api.openrouteservice.org` -> fails with
+     HTTP 410 and triggers `estimated_fallback` curved polylines everywhere.
+   - `team-worktrees/backend-latest` (commit a20b90b on `feature/backend-updates`)
+     added `normalizeOrsBaseUrl()` mapping old URLs to
+     `https://api.heigit.org/openrouteservice`, plus `orsClient.clearCache()`.
+   - CRITICAL SECURITY ISSUE FOUND: `team-worktrees/backend-latest/.env.example`
+     currently contains a literal `ORS_API_KEY=...` token tracked in Git. Replace
+     with a placeholder before committing!
+
+2. Missing Nagpur Addresses in `geocoder.js`:
+   - `FALLBACK_GAZETTEER` in `src/shared/services/geocoder.js` ONLY contains 9
+     Delhi/Noida/Gurugram entries (`connaught place`, `india gate`, etc.).
+   - If Nominatim times out or fails on free-form Nagpur addresses entered in
+     Dispatch (`/dispatch`), geocoding fails with `GeocoderError` instead of
+     resolving Nagpur corridors cleanly.
+
+3. Multi-Stop & Continuity Hub Routing Gaps:
+   - `POST /routes/alternatives` returns only `waypoint_order` and fused route,
+     lacking per-leg split breakdown (`legs: [{ from, to, distance_km, duration_min }]`)
+     needed when calculating sender return leg + receiver handoff + 2nd delivery leg.
+   - `POST /routes/detour` works (`calculateChargerDetour`), and `buildFallbackRoutes()`
+     suppresses alternatives when `coords.length > 2` (returns count = 1).
+
+4. Road Routing Unverified Live Against `api.heigit.org`:
+   - `orsClient.js` hits `${settings.orsBaseUrl}/v2/directions/${profile}/geojson`
+     with `alternative_routes` (allowed only for 2-coordinate requests on ORS;
+     ORS rejects `alternative_routes` if distance > 100km or >2 waypoints). Needs
+     live verification against `api.heigit.org/openrouteservice` and graceful fallback
+     if `alternative_routes` triggers ORS 400 on short Nagpur urban legs.
+
+================================================================================
+4. EXACT REQUIRED MODIFICATIONS (PRIORITIZED)
+================================================================================
+
+--- P0 (ESSENTIAL FOR 05:00 AM DEMO) ---
+[P0-M1.1] Fix & Verify Live HeiGIT ORS Integration + Safe Secret Handling
+- File: `src/shared/config.js`, `src/shared/services/orsClient.js`, `.env.example`
+- Ensure `normalizeOrsBaseUrl()` converts `https://api.openrouteservice.org` to
+  `https://api.heigit.org/openrouteservice` cleanly (already in `backend-latest`,
+  ensure Member 4's merged backend retains it!).
+- Guard `body.alternative_routes` in `orsClient.getDirections()`:
+  If ORS returns `400` with `alternative_routes` enabled on a short/urban route,
+  automatically retry ONCE without `alternative_routes` before falling back to
+  `estimated_fallback` so you still get real OSM road geometry instead of synthetic arcs!
+- Scrub the literal key in `.env.example` back to `ORS_API_KEY=` and keep real
+  keys strictly inside untracked `.env`.
+
+[P0-M1.2] Add Nagpur Industrial & Logistics Gazetteer to `geocoder.js`
+- File: `src/shared/services/geocoder.js`
+- Keep all existing Delhi fallback entries for existing unit test compatibility, AND
+  add Nagpur logistics hubs to `FALLBACK_GAZETTEER`:
+  * `sitabuldi` / `central depot` / `apex central`: `[79.0882, 21.1498, "Apex Central Depot, Nagpur"]`
+  * `sitabuldi square` / `sitabuldi hub`: `[79.0840, 21.1484, "Sitabuldi, Nagpur"]`
+  * `mihan`: `[79.0370, 21.0385, "MIHAN Logistics Park, Nagpur"]`
+  * `manish nagar`: `[79.0748, 21.0842, "Manish Nagar Square, Nagpur"]`
+  * `wardha road` / `airport south`: `[79.0655, 21.0706, "Wardha Road DC Plaza, Nagpur"]`
+  * `hingna`: `[78.9830, 21.1018, "Hingna MIDC, Nagpur"]`
+  * `sadar`: `[79.0850, 21.1980, "Koradi Sadar Logistics Hub, Nagpur"]`
+  * `kamptee`: `[79.1800, 21.2150, "Kamptee Logistics Hub, Nagpur"]`
+  * `besa`: `[79.1135, 21.0825, "Besa Cold Chain Depot, Nagpur"]`
+  * `civil lines`: `[79.0706, 21.1538, "Civil Lines Service Yard, Nagpur"]`
+- Prefer checking local Nagpur/known hubs BEFORE external Nominatim when coordinates
+  aren't supplied, or fast-fallback whenever Nominatim fails/returns out-of-region
+  ambiguous matches. (Note: add `, Maharashtra, India` bias if calling Nominatim for
+  short local place names like `"Sitabuldi"` unless user specifies a full city!)
+
+[P0-M1.3] Add Per-Leg Breakdown on Multi-Stop Routes & Handoff Hub Helper
+- Files: `src/shared/services/orsClient.js`, `src/driver/router.js`, `src/driver/services/detour.js`
+- When `orsClient.getDirections()` parses ORS features (or `buildFallbackRoutes()`),
+  extract and attach an optional non-breaking `legs` array:
+  `legs: [{ from_index, to_index, distance_km, duration_min }]` from ORS
+  `feat.properties.segments` (and computed per-segment in `buildFallbackRoutes`).
+- Add helper `calculateHubRelayRoute({ senderLocation, hubLocation, destinationLocation, returnDepot, profile })`
+  or new route `POST /routes/handoff-preview` so Member 4's Continuity service can request
+  accurate road distance & duration for:
+  1) Sender (`EV-07`) -> Hub -> Depot
+  2) Receiver (`EV-12`) -> Hub -> Urgent Destination (`MIHAN`) -> Secondary Stop -> Depot.
+
+--- P1 (IF TIME PERMITS BEFORE 04:00 AM) ---
+[P1-M1.4] Batch Detour Matrix Optimization for Charger Lists
+- File: `src/driver/services/detour.js`, `src/driver/services/routeCharging.js`
+- Replace `N` serial/3x ORS calls in `attachRoadDetours()` with 1 `orsClient.getMatrix()`
+  pass across top-5 candidate chargers, then request full geometry ONLY for primary + top
+  backup charger. Cuts latency by ~60% and protects free ORS rate limits (`40 req/min`).
+
+--- P2 (POST-HACKATHON ROADMAP — DO NOT IMPLEMENT TONIGHT) ---
+[P2-M1.5] Live traffic tile & elevation profile extraction via ORS `elevation: true`
+for gradient-aware physics inputs into Member 3's hybrid model.
+
+================================================================================
+5. RELEVANT SOURCE FILES
+================================================================================
+- `src/shared/config.js`
+- `src/shared/services/orsClient.js`
+- `src/shared/services/geocoder.js`
+- `src/shared/services/routeGraph.js`
+- `src/driver/services/detour.js`
+- `src/driver/router.js`
+- `tests/core.test.js` & `tests/api.test.js`
+- Frontend consumer check (read-only): `frontend/src/api/routing.ts`
+
+================================================================================
+6. API CONTRACTS (PRESERVE BACKWARD COMPATIBILITY)
+================================================================================
+1. Existing (Enhance Non-Breaking):
+   - `POST /routes/alternatives`
+   - `POST /routes/matrix`
+   - `POST /routes/detour`
+   - `POST /routes/plan-with-charging`
+   CRITICAL: Keep every existing top-level response key intact (`origin_resolved`,
+   `destination_resolved`, `waypoints_resolved`, `profile`, `data_source`, `routes`,
+   `warnings`). Adding `legs: [...]` inside each `routes[]` item is safe/additive.
+   Coordinates MUST remain GeoJSON `[lon, lat]` arrays (frontend `geoJsonToLeaflet`
+   converts `[lon, lat] -> [lat, lon]` once).
+
+2. New Endpoint for Continuity Road Geometry:
+   - `POST /routes/handoff-preview` (see `05-API-Integration-Contracts.txt` Section 2)
+
+================================================================================
+7. TESTING REQUIREMENTS
+================================================================================
+Before pushing:
+1. Run `npm test` inside backend directory — all existing unit & API tests in
+   `tests/core.test.js` and `tests/api.test.js` MUST pass with 0 skips.
+2. Verify live Nagpur road routing (with real `ORS_API_KEY` in local `.env`):
+   - `POST /routes/alternatives` Sitabuldi (`[79.084, 21.1484]`) -> MIHAN (`[79.037, 21.0385]`)
+   - Assert `data_source === "openrouteservice"` (not `410` fallback!) AND `routes[0].geometry.coordinates.length > 15`.
+3. Verify offline fallback: temporarily clear `ORS_API_KEY` in test -> assert
+   `data_source === "estimated_fallback"` returns cleanly without throwing `500`.
+4. Verify Nagpur offline geocoding: `POST /routes/alternatives` with string addresses
+   `"Sitabuldi, Nagpur"` -> `"MIHAN Logistics Park, Nagpur"` succeeds even without internet.
+5. Verify `POST /routes/detour` via `CS-09` (`21.0706, 79.0655`) returns accurate
+   `extra_distance_km` and `extra_duration_min`.
+
+================================================================================
+8. GIT BRANCH & COMMIT INSTRUCTIONS
+================================================================================
+- Start from latest backend branch:
+  git fetch origin
+  git checkout -b feature/route-intelligence-final origin/feature/backend-updates
+- Coordinate with Member 4 to include the uncommitted adapter changes from
+  `team-worktrees/backend` if integrating directly.
+- NEVER commit directly to `main`.
+- NEVER commit `.env` or put live API keys in `.env.example` or commit messages.
+- Commit cleanly: `feat(routing): fix HeiGIT ORS v2 URL, add Nagpur gazetteer and leg metrics`
+- Push to: `git push -u origin feature/route-intelligence-final`
+
+================================================================================
+9. DEFINITION OF DONE
+================================================================================
+- `POST /routes/alternatives`, `/routes/detour`, `/routes/matrix`, and
+  `/routes/handoff-preview` return real OSM Nagpur road geometries when
+  `ORS_API_KEY` is present and clean labeled `estimated_fallback` curves when absent.
+- All 10 Nagpur logistics/charging corridor place names resolve offline in `geocoder.js`.
+- `.env.example` has zero hardcoded credentials.
+- `npm test` exits 0 and `Invoke-RestMethod http://127.0.0.1:8002/health` returns `ok`.
+================================================================================

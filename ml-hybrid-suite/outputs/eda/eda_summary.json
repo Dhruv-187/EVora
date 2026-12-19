@@ -1,0 +1,280 @@
+{
+  "dataset_overview": {
+    "full_ev_trips_count": 153,
+    "ml_training_segments_count": 486,
+    "unique_vehicles": 22,
+    "pure_ev_segments": 74,
+    "phev_electric_only_segments": 412,
+    "weeks_covered": [
+      "eVED_171101_week",
+      "eVED_171206_week",
+      "eVED_180110_week",
+      "eVED_180718_week"
+    ],
+    "soh_records_count": 111,
+    "soh_unique_batteries": 6,
+    "soh_min_pct": 95.13,
+    "soh_max_pct": 100.0
+  },
+  "energy_highlights": {
+    "mean_energy_kwh": 0.4902,
+    "median_energy_kwh": 0.3518,
+    "mean_wh_per_km": 178.49,
+    "median_wh_per_km": 164.32,
+    "mean_regen_recovery_ratio": 0.2374,
+    "ambient_temp_range_c": [
+      -9.0,
+      33.0
+    ]
+  },
+  "temperature_band_efficiency_wh_per_km": {
+    "Sub-Zero (<0\u00b0C)": {
+      "count": 67,
+      "mean": 189.92,
+      "median": 170.77
+    },
+    "Cold (0\u201310\u00b0C)": {
+      "count": 158,
+      "mean": 212.9,
+      "median": 204.53
+    },
+    "Mild (10\u201320\u00b0C)": {
+      "count": 91,
+      "mean": 156.53,
+      "median": 148.41
+    },
+    "Warm (>20\u00b0C)": {
+      "count": 170,
+      "mean": 153.76,
+      "median": 148.51
+    }
+  },
+  "target_correlations": {
+    "distance_km": 0.8683,
+    "elevation_gain_m": 0.75,
+    "duration_min": 0.7357,
+    "elevation_loss_m": 0.6738,
+    "max_speed_kmh": 0.3861,
+    "energy_intensity_wh_per_km": 0.3596,
+    "std_speed_kmh": 0.3136,
+    "regen_recovery_ratio": -0.2768,
+    "stop_ratio": 0.1231,
+    "avg_speed_limit_kmh": 0.117,
+    "start_soc_pct": 0.1091,
+    "avg_gradient": 0.1077,
+    "vehicle_weight_kg": 0.0906,
+    "ambient_temp_c": -0.0453,
+    "avg_speed_kmh": -0.0283,
+    "is_pure_ev": 0.0201,
+    "hvac_power_kw": -0.0009
+  },
+  "missing_value_counts": {
+    "distance_km": 0,
+    "duration_min": 0,
+    "avg_speed_kmh": 0,
+    "max_speed_kmh": 0,
+    "std_speed_kmh": 0,
+    "stop_ratio": 0,
+    "elevation_gain_m": 0,
+    "elevation_loss_m": 0,
+    "avg_gradient": 0,
+    "ambient_temp_c": 0,
+    "hvac_power_kw": 0,
+    "vehicle_weight_kg": 0,
+    "start_soc_pct": 0,
+    "avg_speed_limit_kmh": 0,
+    "is_pure_ev": 0,
+    "energy_consumed_kwh": 0,
+    "energy_intensity_wh_per_km": 0,
+    "regen_recovery_ratio": 0
+  },
+  "summary_statistics": {
+    "distance_km": {
+      "count": 486.0,
+      "mean": 2.8224,
+      "std": 2.325,
+      "min": 0.8367,
+      "25%": 1.9826,
+      "50%": 1.993,
+      "75%": 1.9999,
+      "max": 21.4336
+    },
+    "duration_min": {
+      "count": 486.0,
+      "mean": 5.0953,
+      "std": 4.7038,
+      "min": 1.515,
+      "25%": 2.3875,
+      "50%": 3.362,
+      "75%": 5.5322,
+      "max": 40.238
+    },
+    "avg_speed_kmh": {
+      "count": 486.0,
+      "mean": 38.4513,
+      "std": 13.7219,
+      "min": 3.999,
+      "25%": 28.5762,
+      "50%": 38.0565,
+      "75%": 48.9485,
+      "max": 78.664
+    },
+    "max_speed_kmh": {
+      "count": 486.0,
+      "mean": 67.133,
+      "std": 13.0422,
+      "min": 35.72,
+      "25%": 59.9718,
+      "50%": 66.065,
+      "75%": 71.915,
+      "max": 130.281
+    },
+    "std_speed_kmh": {
+      "count": 486.0,
+      "mean": 18.1137,
+      "std": 5.9836,
+      "min": 0.0,
+      "25%": 14.384,
+      "50%": 18.1165,
+      "75%": 22.2445,
+      "max": 41.099
+    },
+    "stop_ratio": {
+      "count": 486.0,
+      "mean": 0.093,
+      "std": 0.0979,
+      "min": 0.0,
+      "25%": 0.0154,
+      "50%": 0.0646,
+      "75%": 0.1386,
+      "max": 0.5806
+    },
+    "elevation_gain_m": {
+      "count": 486.0,
+      "mean": 29.0382,
+      "std": 26.7037,
+      "min": 0.0,
+      "25%": 13.0735,
+      "50%": 21.488,
+      "75%": 34.893,
+      "max": 180.657
+    },
+    "elevation_loss_m": {
+      "count": 486.0,
+      "mean": 29.2063,
+      "std": 26.7946,
+      "min": 0.0,
+      "25%": 12.3582,
+      "50%": 22.012,
+      "75%": 34.5572,
+      "max": 180.565
+    },
+    "avg_gradient": {
+      "count": 486.0,
+      "mean": 0.0002,
+      "std": 0.0075,
+      "min": -0.0188,
+      "25%": -0.0045,
+      "50%": 0.0,
+      "75%": 0.0044,
+      "max": 0.0254
+    },
+    "ambient_temp_c": {
+      "count": 486.0,
+      "mean": 12.8362,
+      "std": 10.966,
+      "min": -9.0,
+      "25%": 4.0,
+      "50%": 11.5,
+      "75%": 22.5,
+      "max": 33.0
+    },
+    "hvac_power_kw": {
+      "count": 486.0,
+      "mean": 0.7904,
+      "std": 1.6417,
+      "min": 0.0,
+      "25%": 0.0,
+      "50%": 0.0142,
+      "75%": 0.6964,
+      "max": 7.6434
+    },
+    "vehicle_weight_kg": {
+      "count": 486.0,
+      "mean": 1731.7706,
+      "std": 132.8992,
+      "min": 1360.78,
+      "25%": 1587.57,
+      "50%": 1814.37,
+      "75%": 1814.37,
+      "max": 1814.37
+    },
+    "start_soc_pct": {
+      "count": 486.0,
+      "mean": 64.1741,
+      "std": 26.1624,
+      "min": 0.0,
+      "25%": 42.5475,
+      "50%": 66.58,
+      "75%": 87.71,
+      "max": 100.0
+    },
+    "avg_speed_limit_kmh": {
+      "count": 486.0,
+      "mean": 55.685,
+      "std": 9.1707,
+      "min": 40.0,
+      "25%": 49.3075,
+      "50%": 55.645,
+      "75%": 60.6275,
+      "max": 113.0
+    },
+    "is_pure_ev": {
+      "count": 486.0,
+      "mean": 0.1523,
+      "std": 0.3596,
+      "min": 0.0,
+      "25%": 0.0,
+      "50%": 0.0,
+      "75%": 0.0,
+      "max": 1.0
+    },
+    "energy_consumed_kwh": {
+      "count": 486.0,
+      "mean": 0.4902,
+      "std": 0.4134,
+      "min": 0.079,
+      "25%": 0.2556,
+      "50%": 0.3518,
+      "75%": 0.5359,
+      "max": 3.3949
+    },
+    "energy_intensity_wh_per_km": {
+      "count": 486.0,
+      "mean": 178.4932,
+      "std": 73.228,
+      "min": 64.11,
+      "25%": 128.89,
+      "50%": 164.32,
+      "75%": 215.97,
+      "max": 488.57
+    },
+    "regen_recovery_ratio": {
+      "count": 486.0,
+      "mean": 0.2374,
+      "std": 0.1215,
+      "min": 0.0,
+      "25%": 0.15,
+      "50%": 0.2244,
+      "75%": 0.3134,
+      "max": 0.6575
+    }
+  },
+  "generated_plots": [
+    "C:\\Users\\Rudra\\.gemini\\antigravity\\scratch\\ev-battery-intelligence\\outputs\\eda\\01_energy_distributions.png",
+    "C:\\Users\\Rudra\\.gemini\\antigravity\\scratch\\ev-battery-intelligence\\outputs\\eda\\02_temp_and_speed_impact.png",
+    "C:\\Users\\Rudra\\.gemini\\antigravity\\scratch\\ev-battery-intelligence\\outputs\\eda\\03_distance_and_gradient.png",
+    "C:\\Users\\Rudra\\.gemini\\antigravity\\scratch\\ev-battery-intelligence\\outputs\\eda\\04_correlation_heatmap.png",
+    "C:\\Users\\Rudra\\.gemini\\antigravity\\scratch\\ev-battery-intelligence\\outputs\\eda\\05_battery_soh_degradation.png"
+  ]
+}

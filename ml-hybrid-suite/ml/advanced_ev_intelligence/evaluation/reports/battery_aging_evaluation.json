@@ -1,0 +1,113 @@
+{
+  "model_name": "evora_batterylife_li_ion_xgb",
+  "model_version": "1.0.0-evora-hybrid",
+  "trained_at_utc": "2026-12-19T19:13:43.750893+00:00",
+  "total_samples": 6435,
+  "total_unique_cells": 143,
+  "train_cells": 111,
+  "heldout_test_cells": 32,
+  "cohorts_included": [
+    "CALB",
+    "CALCE",
+    "HNEI",
+    "MICH_EXP",
+    "SNL",
+    "UL_PUR"
+  ],
+  "chemistries_included": [
+    "LCO",
+    "LFP",
+    "NCA",
+    "NMC",
+    "NMC_LCO"
+  ],
+  "cell_grouped_5fold_cv": {
+    "mae_pct_mean": 3.482,
+    "rmse_pct_mean": 5.9365,
+    "r2_mean": 0.8164
+  },
+  "heldout_cells_test_overall": {
+    "mae_pct": 2.981,
+    "rmse_pct": 4.6489,
+    "r2": 0.8571
+  },
+  "heldout_test_by_chemistry": {
+    "LCO": {
+      "n_test_samples": 90,
+      "n_heldout_cells": 2,
+      "mae_pct": 5.0407,
+      "rmse_pct": 8.9993,
+      "r2": 0.7713
+    },
+    "LFP": {
+      "n_test_samples": 135,
+      "n_heldout_cells": 3,
+      "mae_pct": 3.195,
+      "rmse_pct": 4.0564,
+      "r2": 0.5528
+    },
+    "NCA": {
+      "n_test_samples": 225,
+      "n_heldout_cells": 5,
+      "mae_pct": 4.1153,
+      "rmse_pct": 5.1906,
+      "r2": 0.6679
+    },
+    "NMC": {
+      "n_test_samples": 900,
+      "n_heldout_cells": 20,
+      "mae_pct": 2.4878,
+      "rmse_pct": 3.9924,
+      "r2": 0.7533
+    },
+    "NMC_LCO": {
+      "n_test_samples": 90,
+      "n_heldout_cells": 2,
+      "mae_pct": 2.6967,
+      "rmse_pct": 3.657,
+      "r2": 0.9615
+    }
+  },
+  "heldout_test_by_cohort": {
+    "CALB": {
+      "n_test_samples": 315,
+      "n_heldout_cells": 7,
+      "mae_pct": 0.3346,
+      "rmse_pct": 0.5466,
+      "r2": 0.6617
+    },
+    "CALCE": {
+      "n_test_samples": 90,
+      "n_heldout_cells": 2,
+      "mae_pct": 5.0407,
+      "rmse_pct": 8.9993,
+      "r2": 0.7713
+    },
+    "HNEI": {
+      "n_test_samples": 90,
+      "n_heldout_cells": 2,
+      "mae_pct": 2.6967,
+      "rmse_pct": 3.657,
+      "r2": 0.9615
+    },
+    "MICH_EXP": {
+      "n_test_samples": 270,
+      "n_heldout_cells": 6,
+      "mae_pct": 4.7118,
+      "rmse_pct": 6.2257,
+      "r2": 0.4396
+    },
+    "SNL": {
+      "n_test_samples": 675,
+      "n_heldout_cells": 15,
+      "mae_pct": 3.2869,
+      "rmse_pct": 4.2286,
+      "r2": 0.7135
+    }
+  },
+  "domain_limitations": [
+    "Trained on standardized laboratory Lithium-Ion cell cycling (LFP, NMC, NCA, LCO, NMC_LCO); non-Li-ion (Na-ion, Zn-ion) excluded.",
+    "Laboratory constant-protocol chamber cycling differs from dynamic multi-cell EV pack duty cycles with active thermal BMS.",
+    "Per-trip vehicle degradation allocation requires valid energy throughput and configurable pack thermal scaling."
+  ]
+}

@@ -1,0 +1,234 @@
+{
+  "open_ehgv_real_tariff_and_charger_efficiency_audit": {
+    "n_verified_depot_sessions": 28,
+    "configured_night_rate_gbp_per_kwh": 0.1696,
+    "configured_day_rate_gbp_per_kwh": 0.2387,
+    "interval_electricity_cost_mae_gbp": 0.00311,
+    "median_observed_battery_over_charger_efficiency": 0.9733
+  },
+  "strategic_4way_route_comparison": {
+    "minimum_energy_route_id": "R-ECO",
+    "fastest_feasible_route_id": "R-FAST",
+    "minimum_estimated_tco_route_id": "R-RESILIENT",
+    "most_resilient_feasible_route_id": "R-RESILIENT",
+    "evaluations": [
+      {
+        "route_id": "R-ECO",
+        "route_name": "Low-Speed Flat Arterial",
+        "distance_km": 42.0,
+        "duration_min": 64.0,
+        "resilience_score": 82.0,
+        "expected_battery_energy_kwh": 10.7564,
+        "conservative_battery_energy_kwh": 11.1059,
+        "charger_grid_energy_kwh": 11.8202,
+        "conservative_feasible": true,
+        "expected_feasible": true,
+        "electricity_cost": 2.6004,
+        "estimated_battery_wear_cost": 9.1681,
+        "wear_included_in_tco": true,
+        "configured_sla_penalty": 15.0,
+        "total_estimated_cost": 26.7685,
+        "cost_uncertainty": 2.3869,
+        "chemistry_domain_status": "Calibrated (NMC Li-ion cohort)",
+        "provenance_labels": [
+          "Conformal Upper Bound",
+          "Scenario Assumption",
+          "Battery Wear Estimate"
+        ],
+        "assumptions": {
+          "electricity_tariff_day_per_kwh": 0.22,
+          "blended_tariff_per_kwh": 0.22,
+          "charger_efficiency": 0.91,
+          "sla_penalty_per_late_min": 2.5,
+          "currency": "USD",
+          "pack_thermal_management": "active_liquid_bms",
+          "pack_applicability_factor": 0.88,
+          "effective_regulated_cell_temp_c": 15.0,
+          "pack_replacement_cost_per_kwh": 135.0,
+          "total_pack_replacement_cost": 9180.0,
+          "eol_soh_threshold_pct": 80.0,
+          "retireable_fade_budget_pct": 20.0
+        },
+        "warnings": [
+          "Scenario Assumption: used vehicle-class 'light_commercial_van' priors for ['curb_mass_kg', 'payload_kg', 'cd', 'frontal_area_m2', 'crr', 'drivetrain_efficiency', 'regen_efficiency', 'max_regen_power_kw', 'aux_power_kw'].",
+          "Cold Start: vehicle 'EV-FLEET-01' has 0 verified trips; using class prior theta=1.000 (\u00b10.120).",
+          "Calibration stratum 'light_commercial_van' has fewer than 30 calibration trips; using pooled locally-scaled conformal calibration.",
+          "Cell-to-Pack Notice: capacity fade is translated from standardized laboratory cell cycling using 'active_liquid_bms' thermal/pack scaling (0.88x); economic wear is an accounting depreciation estimate, not a measured repair invoice."
+        ]
+      },
+      {
+        "route_id": "R-FAST",
+        "route_name": "Express Highway (DC Fast Charge)",
+        "distance_km": 46.5,
+        "duration_min": 44.0,
+        "resilience_score": 74.0,
+        "expected_battery_energy_kwh": 14.0684,
+        "conservative_battery_energy_kwh": 14.6204,
+        "charger_grid_energy_kwh": 15.4598,
+        "conservative_feasible": true,
+        "expected_feasible": true,
+        "electricity_cost": 3.4012,
+        "estimated_battery_wear_cost": 15.6955,
+        "wear_included_in_tco": true,
+        "configured_sla_penalty": 0.0,
+        "total_estimated_cost": 19.0967,
+        "cost_uncertainty": 2.8284,
+        "chemistry_domain_status": "Calibrated (NMC Li-ion cohort)",
+        "provenance_labels": [
+          "Conformal Upper Bound",
+          "Scenario Assumption",
+          "Battery Wear Estimate"
+        ],
+        "assumptions": {
+          "electricity_tariff_day_per_kwh": 0.22,
+          "blended_tariff_per_kwh": 0.22,
+          "charger_efficiency": 0.91,
+          "sla_penalty_per_late_min": 2.5,
+          "currency": "USD",
+          "pack_thermal_management": "active_liquid_bms",
+          "pack_applicability_factor": 0.88,
+          "effective_regulated_cell_temp_c": 15.0,
+          "pack_replacement_cost_per_kwh": 135.0,
+          "total_pack_replacement_cost": 9180.0,
+          "eol_soh_threshold_pct": 80.0,
+          "retireable_fade_budget_pct": 20.0
+        },
+        "warnings": [
+          "Scenario Assumption: used vehicle-class 'light_commercial_van' priors for ['curb_mass_kg', 'payload_kg', 'cd', 'frontal_area_m2', 'crr', 'drivetrain_efficiency', 'regen_efficiency', 'max_regen_power_kw', 'aux_power_kw'].",
+          "Cold Start: vehicle 'EV-FLEET-01' has 0 verified trips; using class prior theta=1.000 (\u00b10.120).",
+          "Calibration stratum 'light_commercial_van' has fewer than 30 calibration trips; using pooled locally-scaled conformal calibration.",
+          "Cell-to-Pack Notice: capacity fade is translated from standardized laboratory cell cycling using 'active_liquid_bms' thermal/pack scaling (0.88x); economic wear is an accounting depreciation estimate, not a measured repair invoice."
+        ]
+      },
+      {
+        "route_id": "R-RESILIENT",
+        "route_name": "Multi-Charger Ring Corridor",
+        "distance_km": 44.0,
+        "duration_min": 53.0,
+        "resilience_score": 93.5,
+        "expected_battery_energy_kwh": 10.8058,
+        "conservative_battery_energy_kwh": 11.2204,
+        "charger_grid_energy_kwh": 11.8745,
+        "conservative_feasible": true,
+        "expected_feasible": true,
+        "electricity_cost": 2.116,
+        "estimated_battery_wear_cost": 10.9494,
+        "wear_included_in_tco": true,
+        "configured_sla_penalty": 0.0,
+        "total_estimated_cost": 13.0654,
+        "cost_uncertainty": 2.1181,
+        "chemistry_domain_status": "Calibrated (NMC Li-ion cohort)",
+        "provenance_labels": [
+          "Conformal Upper Bound",
+          "Scenario Assumption",
+          "Battery Wear Estimate"
+        ],
+        "assumptions": {
+          "electricity_tariff_day_per_kwh": 0.22,
+          "blended_tariff_per_kwh": 0.1782,
+          "charger_efficiency": 0.91,
+          "sla_penalty_per_late_min": 2.5,
+          "currency": "USD",
+          "pack_thermal_management": "active_liquid_bms",
+          "pack_applicability_factor": 0.88,
+          "effective_regulated_cell_temp_c": 15.0,
+          "pack_replacement_cost_per_kwh": 135.0,
+          "total_pack_replacement_cost": 9180.0,
+          "eol_soh_threshold_pct": 80.0,
+          "retireable_fade_budget_pct": 20.0
+        },
+        "warnings": [
+          "Scenario Assumption: used vehicle-class 'light_commercial_van' priors for ['curb_mass_kg', 'payload_kg', 'cd', 'frontal_area_m2', 'crr', 'drivetrain_efficiency', 'regen_efficiency', 'max_regen_power_kw', 'aux_power_kw'].",
+          "Cold Start: vehicle 'EV-FLEET-01' has 0 verified trips; using class prior theta=1.000 (\u00b10.120).",
+          "Calibration stratum 'light_commercial_van' has fewer than 30 calibration trips; using pooled locally-scaled conformal calibration.",
+          "Cell-to-Pack Notice: capacity fade is translated from standardized laboratory cell cycling using 'active_liquid_bms' thermal/pack scaling (0.88x); economic wear is an accounting depreciation estimate, not a measured repair invoice."
+        ]
+      }
+    ],
+    "assumptions": {
+      "electricity_tariff_day_per_kwh": 0.22,
+      "blended_tariff_per_kwh": 0.22,
+      "charger_efficiency": 0.91,
+      "sla_penalty_per_late_min": 2.5,
+      "currency": "USD",
+      "pack_thermal_management": "active_liquid_bms",
+      "pack_applicability_factor": 0.88,
+      "effective_regulated_cell_temp_c": 15.0,
+      "pack_replacement_cost_per_kwh": 135.0,
+      "total_pack_replacement_cost": 9180.0,
+      "eol_soh_threshold_pct": 80.0,
+      "retireable_fade_budget_pct": 20.0
+    },
+    "warnings": [
+      "Scenario Assumption: used vehicle-class 'light_commercial_van' priors for ['curb_mass_kg', 'payload_kg', 'cd', 'frontal_area_m2', 'crr', 'drivetrain_efficiency', 'regen_efficiency', 'max_regen_power_kw', 'aux_power_kw'].",
+      "Cold Start: vehicle 'EV-FLEET-01' has 0 verified trips; using class prior theta=1.000 (\u00b10.120).",
+      "Calibration stratum 'light_commercial_van' has fewer than 30 calibration trips; using pooled locally-scaled conformal calibration.",
+      "Cell-to-Pack Notice: capacity fade is translated from standardized laboratory cell cycling using 'active_liquid_bms' thermal/pack scaling (0.88x); economic wear is an accounting depreciation estimate, not a measured repair invoice."
+    ]
+  },
+  "sensitivity_analysis_r_resilient": [
+    {
+      "pack_replacement_cost_per_kwh": 95.0,
+      "electricity_tariff_per_kwh": 0.14,
+      "electricity_cost": 1.3466,
+      "estimated_battery_wear_cost": 7.7052,
+      "total_estimated_cost": 9.0518
+    },
+    {
+      "pack_replacement_cost_per_kwh": 95.0,
+      "electricity_tariff_per_kwh": 0.22,
+      "electricity_cost": 2.116,
+      "estimated_battery_wear_cost": 7.7052,
+      "total_estimated_cost": 9.8212
+    },
+    {
+      "pack_replacement_cost_per_kwh": 95.0,
+      "electricity_tariff_per_kwh": 0.36,
+      "electricity_cost": 3.4626,
+      "estimated_battery_wear_cost": 7.7052,
+      "total_estimated_cost": 11.1678
+    },
+    {
+      "pack_replacement_cost_per_kwh": 135.0,
+      "electricity_tariff_per_kwh": 0.14,
+      "electricity_cost": 1.3466,
+      "estimated_battery_wear_cost": 10.9494,
+      "total_estimated_cost": 12.296
+    },
+    {
+      "pack_replacement_cost_per_kwh": 135.0,
+      "electricity_tariff_per_kwh": 0.22,
+      "electricity_cost": 2.116,
+      "estimated_battery_wear_cost": 10.9494,
+      "total_estimated_cost": 13.0654
+    },
+    {
+      "pack_replacement_cost_per_kwh": 135.0,
+      "electricity_tariff_per_kwh": 0.36,
+      "electricity_cost": 3.4626,
+      "estimated_battery_wear_cost": 10.9494,
+      "total_estimated_cost": 14.412
+    },
+    {
+      "pack_replacement_cost_per_kwh": 190.0,
+      "electricity_tariff_per_kwh": 0.14,
+      "electricity_cost": 1.3466,
+      "estimated_battery_wear_cost": 15.4103,
+      "total_estimated_cost": 16.7569
+    },
+    {
+      "pack_replacement_cost_per_kwh": 190.0,
+      "electricity_tariff_per_kwh": 0.22,
+      "electricity_cost": 2.116,
+      "estimated_battery_wear_cost": 15.4103,
+      "total_estimated_cost": 17.5263
+    },
+    {
+      "pack_replacement_cost_per_kwh": 190.0,
+      "electricity_tariff_per_kwh": 0.36,
+      "electricity_cost": 3.4626,
+      "estimated_battery_wear_cost": 15.4103,
+      "total_estimated_cost": 18.8729
+    }
+  ]
+}

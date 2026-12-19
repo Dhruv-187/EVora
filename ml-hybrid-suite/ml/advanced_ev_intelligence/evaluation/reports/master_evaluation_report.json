@@ -1,0 +1,904 @@
+{
+  "evaluated_at_utc": "2026-12-19T19:15:04.494764+00:00",
+  "model_version": "1.0.0-evora-hybrid",
+  "dataset_split_counts": {
+    "train": 215,
+    "cal": 71,
+    "test_known": 64,
+    "test_unseen": 80,
+    "test_all": 144
+  },
+  "unseen_heldout_vehicles": [
+    "EHGV-TRUCK-B",
+    "EVED-V10",
+    "EVED-V443",
+    "EVED-V537"
+  ],
+  "energy_model_benchmarks_by_split": {
+    "test_known": {
+      "physics_only": {
+        "n": 64,
+        "mae_kwh": 0.73948,
+        "rmse_kwh": 2.0541,
+        "r2": 0.98088,
+        "bias_kwh": -0.51075,
+        "mape_pct_where_valid": 32.27
+      },
+      "linear_regression": {
+        "n": 64,
+        "mae_kwh": 0.93499,
+        "rmse_kwh": 2.16954,
+        "r2": 0.97867,
+        "bias_kwh": 0.44442,
+        "mape_pct_where_valid": 103.43
+      },
+      "direct_xgboost": {
+        "n": 64,
+        "mae_kwh": 1.31957,
+        "rmse_kwh": 4.23917,
+        "r2": 0.91857,
+        "bias_kwh": -0.5111,
+        "mape_pct_where_valid": 58.21
+      },
+      "hybrid_physics_residual_xgb": {
+        "n": 64,
+        "mae_kwh": 0.425,
+        "rmse_kwh": 1.19675,
+        "r2": 0.99351,
+        "bias_kwh": -0.04484,
+        "mape_pct_where_valid": 20.45
+      }
+    },
+    "test_unseen": {
+      "physics_only": {
+        "n": 80,
+        "mae_kwh": 1.31483,
+        "rmse_kwh": 2.88947,
+        "r2": 0.86936,
+        "bias_kwh": -0.92012,
+        "mape_pct_where_valid": 64.08
+      },
+      "linear_regression": {
+        "n": 80,
+        "mae_kwh": 2.13591,
+        "rmse_kwh": 2.82174,
+        "r2": 0.87541,
+        "bias_kwh": 1.0754,
+        "mape_pct_where_valid": 405.56
+      },
+      "direct_xgboost": {
+        "n": 80,
+        "mae_kwh": 2.38576,
+        "rmse_kwh": 5.41781,
+        "r2": 0.54071,
+        "bias_kwh": 1.74063,
+        "mape_pct_where_valid": 165.79
+      },
+      "hybrid_physics_residual_xgb": {
+        "n": 80,
+        "mae_kwh": 0.932,
+        "rmse_kwh": 2.37336,
+        "r2": 0.91186,
+        "bias_kwh": -0.26111,
+        "mape_pct_where_valid": 32.33
+      }
+    },
+    "test_all": {
+      "physics_only": {
+        "n": 144,
+        "mae_kwh": 1.05912,
+        "rmse_kwh": 2.55217,
+        "r2": 0.95127,
+        "bias_kwh": -0.73818,
+        "mape_pct_where_valid": 50.72
+      },
+      "linear_regression": {
+        "n": 144,
+        "mae_kwh": 1.60217,
+        "rmse_kwh": 2.55253,
+        "r2": 0.95125,
+        "bias_kwh": 0.79496,
+        "mape_pct_where_valid": 278.71
+      },
+      "direct_xgboost": {
+        "n": 144,
+        "mae_kwh": 1.9119,
+        "rmse_kwh": 4.92889,
+        "r2": 0.81824,
+        "bias_kwh": 0.73986,
+        "mape_pct_where_valid": 120.62
+      },
+      "hybrid_physics_residual_xgb": {
+        "n": 144,
+        "mae_kwh": 0.70667,
+        "rmse_kwh": 1.94059,
+        "r2": 0.97182,
+        "bias_kwh": -0.16499,
+        "mape_pct_where_valid": 27.35
+      }
+    }
+  },
+  "hybrid_subgroups_on_test_all": {
+    "by_vehicle_class": {
+      "heavy_electric_truck_ehgv": {
+        "n": 34,
+        "mae_kwh": 2.69119,
+        "rmse_kwh": 3.98586,
+        "r2": 0.95187,
+        "bias_kwh": -0.7403,
+        "mape_pct_where_valid": 25.54
+      },
+      "passenger_bev": {
+        "n": 26,
+        "mae_kwh": 0.09574,
+        "rmse_kwh": 0.13107,
+        "r2": 0.61347,
+        "bias_kwh": -0.02875,
+        "mape_pct_where_valid": 21.55
+      },
+      "phev_electric_mode": {
+        "n": 84,
+        "mae_kwh": 0.09251,
+        "rmse_kwh": 0.14145,
+        "r2": -0.17793,
+        "bias_kwh": 0.0257,
+        "mape_pct_where_valid": 29.98
+      }
+    },
+    "by_temperature_band": {
+      "cold_le_5C": {
+        "n": 19,
+        "mae_kwh": 0.15417,
+        "rmse_kwh": 0.1995,
+        "r2": 0.11199,
+        "bias_kwh": -0.01572,
+        "mape_pct_where_valid": 35.69
+      },
+      "temperate_5_to_18C": {
+        "n": 56,
+        "mae_kwh": 1.67403,
+        "rmse_kwh": 3.10751,
+        "r2": 0.96471,
+        "bias_kwh": -0.45457,
+        "mape_pct_where_valid": 27.16
+      },
+      "warm_gt_18C": {
+        "n": 69,
+        "mae_kwh": 0.0737,
+        "rmse_kwh": 0.10501,
+        "r2": 0.20553,
+        "bias_kwh": 0.02892,
+        "mape_pct_where_valid": 24.93
+      }
+    },
+    "by_payload_category": {
+      "heavy_commercial_payload_gt_1t": {
+        "n": 34,
+        "mae_kwh": 2.69119,
+        "rmse_kwh": 3.98586,
+        "r2": 0.95187,
+        "bias_kwh": -0.7403,
+        "mape_pct_where_valid": 25.54
+      },
+      "light_payload_le_1t": {
+        "n": 110,
+        "mae_kwh": 0.09327,
+        "rmse_kwh": 0.13907,
+        "r2": 0.24317,
+        "bias_kwh": 0.01283,
+        "mape_pct_where_valid": 27.98
+      }
+    }
+  },
+  "existing_member3_comparison": {
+    "eved_passenger_test_hybrid_greybox": {
+      "n": 110,
+      "mae_kwh": 0.09327,
+      "rmse_kwh": 0.13907,
+      "r2": 0.24317,
+      "bias_kwh": 0.01283,
+      "mape_pct_where_valid": 27.98
+    },
+    "eved_passenger_test_physics_only": {
+      "n": 110,
+      "mae_kwh": 0.17787,
+      "rmse_kwh": 0.25975,
+      "r2": -1.6403,
+      "bias_kwh": 0.16308,
+      "mape_pct_where_valid": 58.21
+    },
+    "existing_member3_artifact_preserved": true,
+    "existing_member3_artifact_path": "C:\\Users\\Rudra\\.gemini\\antigravity\\scratch\\ev-battery-intelligence\\models\\best_energy_model.joblib"
+  },
+  "online_kalman_adaptation": {
+    "unseen_heldout_vehicles": [
+      "EHGV-TRUCK-B",
+      "EVED-V10",
+      "EVED-V443",
+      "EVED-V537"
+    ],
+    "total_unseen_vehicle_trips": 80,
+    "before_kalman_adaptation": {
+      "mae_kwh": 0.932,
+      "rmse_kwh": 2.37336
+    },
+    "after_sequential_kalman_adaptation": {
+      "mae_kwh": 1.05603,
+      "rmse_kwh": 2.35289
+    },
+    "per_vehicle_breakdown": {
+      "EVED-V10": {
+        "vehicle_class": "passenger_bev",
+        "n_trips": 24,
+        "cold_start_initial_theta": 1.0,
+        "final_calibrated_theta": 1.02976,
+        "final_theta_std": 0.10784,
+        "final_status": "calibrated",
+        "overall_unadapted_mae_kwh": 0.10228,
+        "overall_kalman_adapted_mae_kwh": 0.10482,
+        "post_warmup_unadapted_mae_kwh": 0.1017,
+        "post_warmup_kalman_adapted_mae_kwh": 0.10447,
+        "theta_trajectory": [
+          1.0,
+          0.9998,
+          1.0208,
+          1.0204,
+          1.0206,
+          1.0373,
+          1.0365,
+          1.0322,
+          1.044,
+          1.0291,
+          1.0324,
+          1.066,
+          1.0638,
+          1.0462,
+          1.0579,
+          1.0531,
+          1.0598,
+          1.0611,
+          1.0698,
+          1.0698,
+          1.0663,
+          1.0466,
+          1.0467,
+          1.0343,
+          1.02976
+        ]
+      },
+      "EVED-V537": {
+        "vehicle_class": "phev_electric_mode",
+        "n_trips": 26,
+        "cold_start_initial_theta": 1.0,
+        "final_calibrated_theta": 1.00014,
+        "final_theta_std": 0.09253,
+        "final_status": "calibrated",
+        "overall_unadapted_mae_kwh": 0.1524,
+        "overall_kalman_adapted_mae_kwh": 0.16621,
+        "post_warmup_unadapted_mae_kwh": 0.13326,
+        "post_warmup_kalman_adapted_mae_kwh": 0.1491,
+        "theta_trajectory": [
+          1.0,
+          0.9812,
+          0.9178,
+          0.9381,
+          0.9526,
+          0.9573,
+          0.9589,
+          0.9598,
+          0.9312,
+          0.8994,
+          0.9102,
+          0.9242,
+          0.9311,
+          0.9353,
+          0.9459,
+          0.9422,
+          0.9535,
+          0.9565,
+          0.9587,
+          0.9981,
+          1.0155,
+          1.0072,
+          1.0105,
+          1.013,
+          0.9962,
+          1.0022,
+          1.00014
+        ]
+      },
+      "EVED-V443": {
+        "vehicle_class": "phev_electric_mode",
+        "n_trips": 6,
+        "cold_start_initial_theta": 1.0,
+        "final_calibrated_theta": 1.01635,
+        "final_theta_std": 0.11981,
+        "final_status": "calibrated",
+        "overall_unadapted_mae_kwh": 0.09973,
+        "overall_kalman_adapted_mae_kwh": 0.09894,
+        "post_warmup_unadapted_mae_kwh": 0.12534,
+        "post_warmup_kalman_adapted_mae_kwh": 0.12514,
+        "theta_trajectory": [
+          1.0,
+          0.9939,
+          0.9924,
+          0.9984,
+          0.9971,
+          1.0136,
+          1.01635
+        ]
+      },
+      "EHGV-TRUCK-B": {
+        "vehicle_class": "heavy_electric_truck_ehgv",
+        "n_trips": 24,
+        "cold_start_initial_theta": 1.0,
+        "final_calibrated_theta": 1.06906,
+        "final_theta_std": 0.10881,
+        "final_status": "calibrated",
+        "overall_unadapted_mae_kwh": 2.81437,
+        "overall_kalman_adapted_mae_kwh": 3.21047,
+        "post_warmup_unadapted_mae_kwh": 2.58665,
+        "post_warmup_kalman_adapted_mae_kwh": 3.03224,
+        "theta_trajectory": [
+          1.0,
+          1.0634,
+          1.0715,
+          1.133,
+          1.1242,
+          1.1336,
+          1.1207,
+          1.1244,
+          1.1219,
+          1.1214,
+          1.119,
+          1.1799,
+          1.1905,
+          1.1595,
+          1.1584,
+          1.154,
+          1.1451,
+          1.1267,
+          1.1096,
+          1.1051,
+          1.0985,
+          1.0938,
+          1.0828,
+          1.0703,
+          1.06906
+        ]
+      }
+    }
+  },
+  "conformal_quantile_evaluation": {
+    "model_version": "1.0.0-evora-hybrid",
+    "calibrated_at_utc": "2026-12-19T19:15:04.265258+00:00",
+    "levels": {
+      "0.90": {
+        "nominal_coverage": 0.9,
+        "alpha": 0.1,
+        "pooled": {
+          "n_cal": 71,
+          "q_hat": -0.38063,
+          "empirical_cal_coverage": 0.9155
+        },
+        "by_vehicle_class": {
+          "heavy_electric_truck_ehgv": {
+            "n_cal": 11,
+            "q_hat": -0.38063,
+            "empirical_cal_coverage": 0.91549,
+            "stratified_active": false,
+            "fallback_note": "n_cal=11 < 30; pooled calibration applied."
+          },
+          "passenger_bev": {
+            "n_cal": 6,
+            "q_hat": -0.38063,
+            "empirical_cal_coverage": 0.91549,
+            "stratified_active": false,
+            "fallback_note": "n_cal=6 < 30; pooled calibration applied."
+          },
+          "phev_electric_mode": {
+            "n_cal": 54,
+            "q_hat": -0.654507,
+            "empirical_cal_coverage": 0.92593,
+            "stratified_active": true
+          }
+        },
+        "heldout_test_coverage": 0.8681,
+        "heldout_known_vehicle_coverage": 0.8906,
+        "heldout_unseen_vehicle_coldstart_coverage": 0.85,
+        "heldout_underprediction_frequency": 0.1319,
+        "heldout_mean_interval_width_kwh": 0.8826,
+        "heldout_mean_upper_margin_kwh": 0.1565,
+        "coverage_by_vehicle_class": {
+          "heavy_electric_truck_ehgv": {
+            "n_test": 34,
+            "actual_coverage": 0.5588,
+            "underprediction_rate": 0.4412,
+            "mean_interval_width_kwh": 3.188,
+            "mean_upper_margin_kwh": 0.0476
+          },
+          "passenger_bev": {
+            "n_test": 26,
+            "actual_coverage": 0.9615,
+            "underprediction_rate": 0.0385,
+            "mean_interval_width_kwh": 0.2154,
+            "mean_upper_margin_kwh": 0.1796
+          },
+          "phev_electric_mode": {
+            "n_test": 84,
+            "actual_coverage": 0.9643,
+            "underprediction_rate": 0.0357,
+            "mean_interval_width_kwh": 0.1559,
+            "mean_upper_margin_kwh": 0.1934
+          }
+        },
+        "coverage_by_temperature_band": {
+          "cold_le_5C": {
+            "n_test": 19,
+            "actual_coverage": 1.0,
+            "mean_interval_width_kwh": 0.2694
+          },
+          "temperate_5_to_18C": {
+            "n_test": 56,
+            "actual_coverage": 0.6786,
+            "mean_interval_width_kwh": 2.0227
+          },
+          "warm_gt_18C": {
+            "n_test": 69,
+            "actual_coverage": 0.9855,
+            "mean_interval_width_kwh": 0.126
+          }
+        },
+        "coverage_by_load_category": {
+          "heavy_commercial_gt_3t": {
+            "n_test": 34,
+            "actual_coverage": 0.5588,
+            "mean_interval_width_kwh": 3.188
+          },
+          "light_passenger_le_3t": {
+            "n_test": 110,
+            "actual_coverage": 0.9636,
+            "mean_interval_width_kwh": 0.17
+          }
+        }
+      },
+      "0.95": {
+        "nominal_coverage": 0.95,
+        "alpha": 0.05,
+        "pooled": {
+          "n_cal": 71,
+          "q_hat": -0.071166,
+          "empirical_cal_coverage": 0.9718
+        },
+        "by_vehicle_class": {
+          "heavy_electric_truck_ehgv": {
+            "n_cal": 11,
+            "q_hat": -0.071166,
+            "empirical_cal_coverage": 0.97183,
+            "stratified_active": false,
+            "fallback_note": "n_cal=11 < 30; pooled calibration applied."
+          },
+          "passenger_bev": {
+            "n_cal": 6,
+            "q_hat": -0.071166,
+            "empirical_cal_coverage": 0.97183,
+            "stratified_active": false,
+            "fallback_note": "n_cal=6 < 30; pooled calibration applied."
+          },
+          "phev_electric_mode": {
+            "n_cal": 54,
+            "q_hat": -0.778948,
+            "empirical_cal_coverage": 0.98148,
+            "stratified_active": true
+          }
+        },
+        "heldout_test_coverage": 0.8819,
+        "heldout_known_vehicle_coverage": 0.9062,
+        "heldout_unseen_vehicle_coldstart_coverage": 0.8625,
+        "heldout_underprediction_frequency": 0.1181,
+        "heldout_mean_interval_width_kwh": 1.005,
+        "heldout_mean_upper_margin_kwh": 0.279,
+        "coverage_by_vehicle_class": {
+          "heavy_electric_truck_ehgv": {
+            "n_test": 34,
+            "actual_coverage": 0.5588,
+            "underprediction_rate": 0.4412,
+            "mean_interval_width_kwh": 3.5221,
+            "mean_upper_margin_kwh": 0.3817
+          },
+          "passenger_bev": {
+            "n_test": 26,
+            "actual_coverage": 1.0,
+            "underprediction_rate": 0.0,
+            "mean_interval_width_kwh": 0.4465,
+            "mean_upper_margin_kwh": 0.4108
+          },
+          "phev_electric_mode": {
+            "n_test": 84,
+            "actual_coverage": 0.9762,
+            "underprediction_rate": 0.0238,
+            "mean_interval_width_kwh": 0.159,
+            "mean_upper_margin_kwh": 0.1966
+          }
+        },
+        "coverage_by_temperature_band": {
+          "cold_le_5C": {
+            "n_test": 19,
+            "actual_coverage": 1.0,
+            "mean_interval_width_kwh": 0.4113
+          },
+          "temperate_5_to_18C": {
+            "n_test": 56,
+            "actual_coverage": 0.6964,
+            "mean_interval_width_kwh": 2.2504
+          },
+          "warm_gt_18C": {
+            "n_test": 69,
+            "actual_coverage": 1.0,
+            "mean_interval_width_kwh": 0.1578
+          }
+        },
+        "coverage_by_load_category": {
+          "heavy_commercial_gt_3t": {
+            "n_test": 34,
+            "actual_coverage": 0.5588,
+            "mean_interval_width_kwh": 3.5221
+          },
+          "light_passenger_le_3t": {
+            "n_test": 110,
+            "actual_coverage": 0.9818,
+            "mean_interval_width_kwh": 0.227
+          }
+        }
+      }
+    },
+    "statistical_scope_note": "Marginal split-conformal coverage relies on exchangeability between calibration and test trips; coverage is monitored across strata and not claimed universally under arbitrary distribution shift."
+  },
+  "battery_aging_evaluation": {
+    "model_name": "evora_batterylife_li_ion_xgb",
+    "model_version": "1.0.0-evora-hybrid",
+    "trained_at_utc": "2026-12-19T19:13:43.750893+00:00",
+    "total_samples": 6435,
+    "total_unique_cells": 143,
+    "train_cells": 111,
+    "heldout_test_cells": 32,
+    "cohorts_included": [
+      "CALB",
+      "CALCE",
+      "HNEI",
+      "MICH_EXP",
+      "SNL",
+      "UL_PUR"
+    ],
+    "chemistries_included": [
+      "LCO",
+      "LFP",
+      "NCA",
+      "NMC",
+      "NMC_LCO"
+    ],
+    "cell_grouped_5fold_cv": {
+      "mae_pct_mean": 3.482,
+      "rmse_pct_mean": 5.9365,
+      "r2_mean": 0.8164
+    },
+    "heldout_cells_test_overall": {
+      "mae_pct": 2.981,
+      "rmse_pct": 4.6489,
+      "r2": 0.8571
+    },
+    "heldout_test_by_chemistry": {
+      "LCO": {
+        "n_test_samples": 90,
+        "n_heldout_cells": 2,
+        "mae_pct": 5.0407,
+        "rmse_pct": 8.9993,
+        "r2": 0.7713
+      },
+      "LFP": {
+        "n_test_samples": 135,
+        "n_heldout_cells": 3,
+        "mae_pct": 3.195,
+        "rmse_pct": 4.0564,
+        "r2": 0.5528
+      },
+      "NCA": {
+        "n_test_samples": 225,
+        "n_heldout_cells": 5,
+        "mae_pct": 4.1153,
+        "rmse_pct": 5.1906,
+        "r2": 0.6679
+      },
+      "NMC": {
+        "n_test_samples": 900,
+        "n_heldout_cells": 20,
+        "mae_pct": 2.4878,
+        "rmse_pct": 3.9924,
+        "r2": 0.7533
+      },
+      "NMC_LCO": {
+        "n_test_samples": 90,
+        "n_heldout_cells": 2,
+        "mae_pct": 2.6967,
+        "rmse_pct": 3.657,
+        "r2": 0.9615
+      }
+    },
+    "heldout_test_by_cohort": {
+      "CALB": {
+        "n_test_samples": 315,
+        "n_heldout_cells": 7,
+        "mae_pct": 0.3346,
+        "rmse_pct": 0.5466,
+        "r2": 0.6617
+      },
+      "CALCE": {
+        "n_test_samples": 90,
+        "n_heldout_cells": 2,
+        "mae_pct": 5.0407,
+        "rmse_pct": 8.9993,
+        "r2": 0.7713
+      },
+      "HNEI": {
+        "n_test_samples": 90,
+        "n_heldout_cells": 2,
+        "mae_pct": 2.6967,
+        "rmse_pct": 3.657,
+        "r2": 0.9615
+      },
+      "MICH_EXP": {
+        "n_test_samples": 270,
+        "n_heldout_cells": 6,
+        "mae_pct": 4.7118,
+        "rmse_pct": 6.2257,
+        "r2": 0.4396
+      },
+      "SNL": {
+        "n_test_samples": 675,
+        "n_heldout_cells": 15,
+        "mae_pct": 3.2869,
+        "rmse_pct": 4.2286,
+        "r2": 0.7135
+      }
+    },
+    "domain_limitations": [
+      "Trained on standardized laboratory Lithium-Ion cell cycling (LFP, NMC, NCA, LCO, NMC_LCO); non-Li-ion (Na-ion, Zn-ion) excluded.",
+      "Laboratory constant-protocol chamber cycling differs from dynamic multi-cell EV pack duty cycles with active thermal BMS.",
+      "Per-trip vehicle degradation allocation requires valid energy throughput and configurable pack thermal scaling."
+    ]
+  },
+  "tco_evaluation": {
+    "open_ehgv_real_tariff_and_charger_efficiency_audit": {
+      "n_verified_depot_sessions": 28,
+      "configured_night_rate_gbp_per_kwh": 0.1696,
+      "configured_day_rate_gbp_per_kwh": 0.2387,
+      "interval_electricity_cost_mae_gbp": 0.00311,
+      "median_observed_battery_over_charger_efficiency": 0.9733
+    },
+    "strategic_4way_route_comparison": {
+      "minimum_energy_route_id": "R-ECO",
+      "fastest_feasible_route_id": "R-FAST",
+      "minimum_estimated_tco_route_id": "R-RESILIENT",
+      "most_resilient_feasible_route_id": "R-RESILIENT",
+      "evaluations": [
+        {
+          "route_id": "R-ECO",
+          "route_name": "Low-Speed Flat Arterial",
+          "distance_km": 42.0,
+          "duration_min": 64.0,
+          "resilience_score": 82.0,
+          "expected_battery_energy_kwh": 10.7564,
+          "conservative_battery_energy_kwh": 11.1059,
+          "charger_grid_energy_kwh": 11.8202,
+          "conservative_feasible": true,
+          "expected_feasible": true,
+          "electricity_cost": 2.6004,
+          "estimated_battery_wear_cost": 9.1681,
+          "wear_included_in_tco": true,
+          "configured_sla_penalty": 15.0,
+          "total_estimated_cost": 26.7685,
+          "cost_uncertainty": 2.3869,
+          "chemistry_domain_status": "Calibrated (NMC Li-ion cohort)",
+          "provenance_labels": [
+            "Conformal Upper Bound",
+            "Scenario Assumption",
+            "Battery Wear Estimate"
+          ],
+          "assumptions": {
+            "electricity_tariff_day_per_kwh": 0.22,
+            "blended_tariff_per_kwh": 0.22,
+            "charger_efficiency": 0.91,
+            "sla_penalty_per_late_min": 2.5,
+            "currency": "USD",
+            "pack_thermal_management": "active_liquid_bms",
+            "pack_applicability_factor": 0.88,
+            "effective_regulated_cell_temp_c": 15.0,
+            "pack_replacement_cost_per_kwh": 135.0,
+            "total_pack_replacement_cost": 9180.0,
+            "eol_soh_threshold_pct": 80.0,
+            "retireable_fade_budget_pct": 20.0
+          },
+          "warnings": [
+            "Scenario Assumption: used vehicle-class 'light_commercial_van' priors for ['curb_mass_kg', 'payload_kg', 'cd', 'frontal_area_m2', 'crr', 'drivetrain_efficiency', 'regen_efficiency', 'max_regen_power_kw', 'aux_power_kw'].",
+            "Cold Start: vehicle 'EV-FLEET-01' has 0 verified trips; using class prior theta=1.000 (\u00b10.120).",
+            "Calibration stratum 'light_commercial_van' has fewer than 30 calibration trips; using pooled locally-scaled conformal calibration.",
+            "Cell-to-Pack Notice: capacity fade is translated from standardized laboratory cell cycling using 'active_liquid_bms' thermal/pack scaling (0.88x); economic wear is an accounting depreciation estimate, not a measured repair invoice."
+          ]
+        },
+        {
+          "route_id": "R-FAST",
+          "route_name": "Express Highway (DC Fast Charge)",
+          "distance_km": 46.5,
+          "duration_min": 44.0,
+          "resilience_score": 74.0,
+          "expected_battery_energy_kwh": 14.0684,
+          "conservative_battery_energy_kwh": 14.6204,
+          "charger_grid_energy_kwh": 15.4598,
+          "conservative_feasible": true,
+          "expected_feasible": true,
+          "electricity_cost": 3.4012,
+          "estimated_battery_wear_cost": 15.6955,
+          "wear_included_in_tco": true,
+          "configured_sla_penalty": 0.0,
+          "total_estimated_cost": 19.0967,
+          "cost_uncertainty": 2.8284,
+          "chemistry_domain_status": "Calibrated (NMC Li-ion cohort)",
+          "provenance_labels": [
+            "Conformal Upper Bound",
+            "Scenario Assumption",
+            "Battery Wear Estimate"
+          ],
+          "assumptions": {
+            "electricity_tariff_day_per_kwh": 0.22,
+            "blended_tariff_per_kwh": 0.22,
+            "charger_efficiency": 0.91,
+            "sla_penalty_per_late_min": 2.5,
+            "currency": "USD",
+            "pack_thermal_management": "active_liquid_bms",
+            "pack_applicability_factor": 0.88,
+            "effective_regulated_cell_temp_c": 15.0,
+            "pack_replacement_cost_per_kwh": 135.0,
+            "total_pack_replacement_cost": 9180.0,
+            "eol_soh_threshold_pct": 80.0,
+            "retireable_fade_budget_pct": 20.0
+          },
+          "warnings": [
+            "Scenario Assumption: used vehicle-class 'light_commercial_van' priors for ['curb_mass_kg', 'payload_kg', 'cd', 'frontal_area_m2', 'crr', 'drivetrain_efficiency', 'regen_efficiency', 'max_regen_power_kw', 'aux_power_kw'].",
+            "Cold Start: vehicle 'EV-FLEET-01' has 0 verified trips; using class prior theta=1.000 (\u00b10.120).",
+            "Calibration stratum 'light_commercial_van' has fewer than 30 calibration trips; using pooled locally-scaled conformal calibration.",
+            "Cell-to-Pack Notice: capacity fade is translated from standardized laboratory cell cycling using 'active_liquid_bms' thermal/pack scaling (0.88x); economic wear is an accounting depreciation estimate, not a measured repair invoice."
+          ]
+        },
+        {
+          "route_id": "R-RESILIENT",
+          "route_name": "Multi-Charger Ring Corridor",
+          "distance_km": 44.0,
+          "duration_min": 53.0,
+          "resilience_score": 93.5,
+          "expected_battery_energy_kwh": 10.8058,
+          "conservative_battery_energy_kwh": 11.2204,
+          "charger_grid_energy_kwh": 11.8745,
+          "conservative_feasible": true,
+          "expected_feasible": true,
+          "electricity_cost": 2.116,
+          "estimated_battery_wear_cost": 10.9494,
+          "wear_included_in_tco": true,
+          "configured_sla_penalty": 0.0,
+          "total_estimated_cost": 13.0654,
+          "cost_uncertainty": 2.1181,
+          "chemistry_domain_status": "Calibrated (NMC Li-ion cohort)",
+          "provenance_labels": [
+            "Conformal Upper Bound",
+            "Scenario Assumption",
+            "Battery Wear Estimate"
+          ],
+          "assumptions": {
+            "electricity_tariff_day_per_kwh": 0.22,
+            "blended_tariff_per_kwh": 0.1782,
+            "charger_efficiency": 0.91,
+            "sla_penalty_per_late_min": 2.5,
+            "currency": "USD",
+            "pack_thermal_management": "active_liquid_bms",
+            "pack_applicability_factor": 0.88,
+            "effective_regulated_cell_temp_c": 15.0,
+            "pack_replacement_cost_per_kwh": 135.0,
+            "total_pack_replacement_cost": 9180.0,
+            "eol_soh_threshold_pct": 80.0,
+            "retireable_fade_budget_pct": 20.0
+          },
+          "warnings": [
+            "Scenario Assumption: used vehicle-class 'light_commercial_van' priors for ['curb_mass_kg', 'payload_kg', 'cd', 'frontal_area_m2', 'crr', 'drivetrain_efficiency', 'regen_efficiency', 'max_regen_power_kw', 'aux_power_kw'].",
+            "Cold Start: vehicle 'EV-FLEET-01' has 0 verified trips; using class prior theta=1.000 (\u00b10.120).",
+            "Calibration stratum 'light_commercial_van' has fewer than 30 calibration trips; using pooled locally-scaled conformal calibration.",
+            "Cell-to-Pack Notice: capacity fade is translated from standardized laboratory cell cycling using 'active_liquid_bms' thermal/pack scaling (0.88x); economic wear is an accounting depreciation estimate, not a measured repair invoice."
+          ]
+        }
+      ],
+      "assumptions": {
+        "electricity_tariff_day_per_kwh": 0.22,
+        "blended_tariff_per_kwh": 0.22,
+        "charger_efficiency": 0.91,
+        "sla_penalty_per_late_min": 2.5,
+        "currency": "USD",
+        "pack_thermal_management": "active_liquid_bms",
+        "pack_applicability_factor": 0.88,
+        "effective_regulated_cell_temp_c": 15.0,
+        "pack_replacement_cost_per_kwh": 135.0,
+        "total_pack_replacement_cost": 9180.0,
+        "eol_soh_threshold_pct": 80.0,
+        "retireable_fade_budget_pct": 20.0
+      },
+      "warnings": [
+        "Scenario Assumption: used vehicle-class 'light_commercial_van' priors for ['curb_mass_kg', 'payload_kg', 'cd', 'frontal_area_m2', 'crr', 'drivetrain_efficiency', 'regen_efficiency', 'max_regen_power_kw', 'aux_power_kw'].",
+        "Cold Start: vehicle 'EV-FLEET-01' has 0 verified trips; using class prior theta=1.000 (\u00b10.120).",
+        "Calibration stratum 'light_commercial_van' has fewer than 30 calibration trips; using pooled locally-scaled conformal calibration.",
+        "Cell-to-Pack Notice: capacity fade is translated from standardized laboratory cell cycling using 'active_liquid_bms' thermal/pack scaling (0.88x); economic wear is an accounting depreciation estimate, not a measured repair invoice."
+      ]
+    },
+    "sensitivity_analysis_r_resilient": [
+      {
+        "pack_replacement_cost_per_kwh": 95.0,
+        "electricity_tariff_per_kwh": 0.14,
+        "electricity_cost": 1.3466,
+        "estimated_battery_wear_cost": 7.7052,
+        "total_estimated_cost": 9.0518
+      },
+      {
+        "pack_replacement_cost_per_kwh": 95.0,
+        "electricity_tariff_per_kwh": 0.22,
+        "electricity_cost": 2.116,
+        "estimated_battery_wear_cost": 7.7052,
+        "total_estimated_cost": 9.8212
+      },
+      {
+        "pack_replacement_cost_per_kwh": 95.0,
+        "electricity_tariff_per_kwh": 0.36,
+        "electricity_cost": 3.4626,
+        "estimated_battery_wear_cost": 7.7052,
+        "total_estimated_cost": 11.1678
+      },
+      {
+        "pack_replacement_cost_per_kwh": 135.0,
+        "electricity_tariff_per_kwh": 0.14,
+        "electricity_cost": 1.3466,
+        "estimated_battery_wear_cost": 10.9494,
+        "total_estimated_cost": 12.296
+      },
+      {
+        "pack_replacement_cost_per_kwh": 135.0,
+        "electricity_tariff_per_kwh": 0.22,
+        "electricity_cost": 2.116,
+        "estimated_battery_wear_cost": 10.9494,
+        "total_estimated_cost": 13.0654
+      },
+      {
+        "pack_replacement_cost_per_kwh": 135.0,
+        "electricity_tariff_per_kwh": 0.36,
+        "electricity_cost": 3.4626,
+        "estimated_battery_wear_cost": 10.9494,
+        "total_estimated_cost": 14.412
+      },
+      {
+        "pack_replacement_cost_per_kwh": 190.0,
+        "electricity_tariff_per_kwh": 0.14,
+        "electricity_cost": 1.3466,
+        "estimated_battery_wear_cost": 15.4103,
+        "total_estimated_cost": 16.7569
+      },
+      {
+        "pack_replacement_cost_per_kwh": 190.0,
+        "electricity_tariff_per_kwh": 0.22,
+        "electricity_cost": 2.116,
+        "estimated_battery_wear_cost": 15.4103,
+        "total_estimated_cost": 17.5263
+      },
+      {
+        "pack_replacement_cost_per_kwh": 190.0,
+        "electricity_tariff_per_kwh": 0.36,
+        "electricity_cost": 3.4626,
+        "estimated_battery_wear_cost": 15.4103,
+        "total_estimated_cost": 18.8729
+      }
+    ]
+  }
+}

@@ -318,14 +318,14 @@ export function NagpurMap({
   return (
     <div className="space-y-1.5">
       <div
-        className={`relative w-full overflow-hidden rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] ${
+        className={`relative isolate z-[1] w-full overflow-hidden rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] ${
           darkMode ? "evora-dark-map" : "evora-light-map"
         } ${heightClassName}`}
       >
-        {/* Map Layer Controls */}
+        {/* Map Layer Controls (isolated inside map stacking context) */}
         <div
           aria-label="Map layer controls"
-          className="absolute right-2 top-2 z-[500] flex flex-wrap gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-white/95 p-1 text-[11px] font-semibold shadow-sm"
+          className="absolute right-2 top-2 z-[450] flex flex-wrap gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-white/95 p-1 text-[11px] font-semibold shadow-sm"
         >
           {[
             { label: "Fleet", active: showFleetLayer, toggle: () => setShowFleetLayer((x) => !x) },

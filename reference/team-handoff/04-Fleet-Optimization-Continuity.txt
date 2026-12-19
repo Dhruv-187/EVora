@@ -1,0 +1,216 @@
+================================================================================
+EVORA — CODING AGENT IMPLEMENTATION PROMPT
+MEMBER 4: FLEET OPTIMIZATION & CONTINUITY (HIGHEST-PRIORITY BACKEND TASK)
+================================================================================
+Target Branch: feature/continuity-engine-backend (branched after merging/reconciling
+               origin/feature/backend-updates with local Express adapter fixes)
+Deadline: 05:00 AM IST (Feature & API integration freeze: 04:00 AM IST)
+Service Owned: Node.js + Express Ops Engine (Port 8002, team-worktrees/backend-latest)
+
+================================================================================
+1. EVORA PROJECT CONTEXT
+================================================================================
+Right now, EVora's breakthrough workflow ("EVora Continuity": comparing "Wait &
+charge" vs "Transfer shipment at hub", approving a plan, EV-07 QR release, and
+EV-12 QR acceptance updating manifest ownership across Driver, Fleet Manager,
+and Administrator Executive Overview) is completely working on the React frontend
+(`frontend/src/features/continuity/engine.ts`, `reducer.ts`, `AppStateContext.tsx`),
+synced across tabs of ONE browser via BroadcastChannel/localStorage.
+
+To make EVora demo-ready across MULTIPLE devices (e.g., phone Driver scanning a
+laptop Manager's QR screen) and move core decision/custody enforcement onto the
+authenticated-ready backend, **you own migrating the Continuity engine, plan
+approvals, atomic custody transitions, and fleet state persistence onto Express :8002.**
+
+================================================================================
+2. YOUR ASSIGNED RESPONSIBILITY (HIGHEST P0 PRIORITY)
+================================================================================
+1. Reconcile Express Adapter Fixes First:
+   Before adding new routes, preserve the uncommitted integration fixes from
+   `team-worktrees/backend` on top of `origin/feature/backend-updates` (`backend-latest`):
+   - `energyAdapter.js` calling FastAPI `:8003/energy/predict` (with fallback provenance)
+   - `station_catalog` overrides accepted across `/fleet/optimize`, `/routes/reliability`,
+     `/routes/plan-with-charging`, `/resilience/simulate`, `/fleet/replan`
+   - `feasibility.js` conservative reserve checks & unverified ML rejection.
+2. Implement **EVora Continuity Decision Engine on Backend (`POST /continuity/evaluate`)**:
+   - Port deterministic two-vehicle Continuity scoring (`charge` vs `relay`), selecting
+     or ranking receiving vehicle (`EV-12` vs rejecting overloaded `EV-16`), checking:
+     * Sender & receiver leg-by-leg battery SOC >= 10% reserve floor + safe return
+     * Payload limit (EV-12 180 kg existing + urgent parcel <= 500 kg; reject EV-16)
+     * Arrival synchronization at authorized transfer hub (`meet = max(arrivals)`)
+     * Preserve existing deadline commitments of BOTH orders (`14:55` and `15:15` IST)
+     * Calculate operational cost (`₹10/kWh / 0.9 + ₹1.50/driver-min + ₹40 handling + ₹300 late`),
+       energy, driver minutes, and explainable rejection reasons.
+3. Implement **Stateful Continuity Plan Approval, Two-Step QR Custody & Cross-Device Persistence**:
+   - Lightweight JSON atomic store (or built-in `node:sqlite` in Node 26 — zero heavy DB setup):
+     * `GET /continuity/state` (returns active scenario snapshot + `revision` + `manifest_owners` + audit log)
+     * `POST /continuity/approve` (validates feasible on-time plan, increments monotonic `revision`, locks scenario inputs, sets custody `approved`)
+     * `POST /continuity/custody/scan` (validates `expected_revision`, `stationary_confirmed`, exact `parcel_code = EVORA:ORDER-1024`, `driver_id`, sequential state `approved -> released -> transferred`; rejects wrong driver, duplicate scans, accept before release, stale revision, or unapproved plan with HTTP `409`/`422`)
+     * On `EV-12` accept (`transferred`): atomically update persisted order assignment (`#1024` removed from `EV-07`, added ONCE to `EV-12`), mark `CS-12` incident resolved if applicable, and emit audit timeline entries so Administrator, Manager, and Driver devices stay in sync via polling or SSE!
+     * `POST /continuity/reset` (clean demo reset back to `draft` baseline, revision `0`).
+4. Generalize Fleet Replanning Receiver Candidate Selection (`fleetOptimizer.js` / `resilience.js`):
+   - Support returning optional `relay_candidates` inside `/resilience/simulate` / `/fleet/replan`
+     for multi-vehicle scenarios when backup chargers are queued or offline.
+
+DO NOT break existing `/fleet/optimize`, `/routes/reliability`, `/resilience/simulate`,
+or `/fleet/replan` response schemas used by frontend (`optimization.ts`, `resilience.ts`).
+
+================================================================================
+3. EXISTING IMPLEMENTATION STATUS (INSPECTED CODEBASE)
+================================================================================
+1. Reference Continuity Logic (Verified & 100% Tested on Frontend):
+   - Reference JS: `continuity-engine.js` / TypeScript port `frontend/src/features/continuity/engine.ts`
+   - Exact Default Output Verification (MUST match to two decimals!):
+     * Scenario inputs default: `queue=25, soc=70, weight=80, energyFactor=1`
+     * `cap = 21.6 kWh`, `reserve = 2.16 kWh` (10%), `EV-07 start = 31%` (`6.696 kWh`)
+     * `due = [55, 75]` min after `14:00 IST` (`14:55`, `15:15`), `now = 10` (`14:10 IST`)
+     * **Wait & Charge:**
+       - EV-07 arrives charger `14:22` (`-1.2 kWh`), needed `max(0, (2.6+1.8)*f + reserve - atCharger)`,
+         `chargingMinutes = ceil(needed*60/(10*0.9)) + 2`, ETA `[79, 32]` (`15:19 IST` late, `14:32 IST`),
+         `1/2` on time, `driverMinutes = 113`, `energy = 8.9 kWh`, `cost = ₹568.39`.
+     * **Hub Relay:**
+       - Meet at `max(16, 18) = 18` (`14:18`), `handoffEnd = 23` (`14:23`),
+         ETA `[43, 58]` (`14:43 IST`, `14:58 IST`), `2/2` on time,
+         `driverMinutes = 80`, `energy = 8.9 kWh`, `cost = ₹258.89` (diff `₹309.50`).
+     * Edge Cases Required:
+       - `queue = 0` -> selects `"charge"` (ETA `54` = `14:54 IST`, on time, lower cost than relay!).
+       - `soc = 20` or `weight = 350` -> `recommendation = null` (escalate; approval blocked!).
+       - Note on energy stress: apply `energyFactor` ONLY once to base leg energies, NEVER
+         double-multiply if Member 3 returns an already-conservative energy estimate!
+
+2. Existing `fleetOptimizer.js` Limitations:
+   - `solveAssignment` returns `"GREEDY_FALLBACK"`, single-shift `maxOrdersPerVehicle = 1`.
+   - When Express `:8002` returns 200 today, Continuity & Custody state remain browser-local
+     unless backed by Express endpoints.
+
+================================================================================
+4. EXACT REQUIRED MODIFICATIONS (PRIORITIZED)
+================================================================================
+
+--- P0 (ESSENTIAL FOR 05:00 AM DEMO) ---
+[P0-M4.1] Reconcile `backend` Local Fixes Onto Latest `feature/backend-updates`
+- Inspect diff between `team-worktrees/backend` (`HEAD` modified files) and
+  `origin/feature/backend-updates` (`a20b90b`).
+- Ensure your branch keeps:
+  * Member 1's `normalizeOrsBaseUrl()` -> `https://api.heigit.org/openrouteservice`
+  * All FastAPI `:8003` integration hooks (`src/shared/config.js`, `src/shared/services/energyAdapter.js`,
+    `src/shared/services/feasibility.js`, `src/administrator/services/reliability.js`,
+    `src/administrator/services/fleetOptimizer.js`, `src/administrator/services/resilience.js`,
+    `src/driver/router.js`, `src/administrator/router.js`)!
+
+[P0-M4.2] Port Reference Continuity Engine & Multi-Constraint Evaluator to Backend
+- New File: `src/administrator/services/continuityService.js`
+- Export pure `evaluateContinuity(params, assumptions)` + `custodyTransition(...)`
+  matching `frontend/src/features/continuity/engine.ts` identically, PLUS allow optional
+  integration hook `routeGeometryOverride` / Member 3 `/battery/relay-check` verification
+  (gracefully falling back to scenario legs without double-scaling stress!).
+- Validate inputs strictly (`queue [0..90]`, `soc [0..100]`, `weight (0..400]`,
+  `energyFactor [1..1.5]`); return HTTP `422` on out-of-range fields.
+
+[P0-M4.3] Persist Shared Cross-Device State, Approvals, Custody & Atomic Reassignment
+- New File: `src/shared/services/continuityStore.js` (JSON atomic persistence in
+  `src/shared/data/continuity-state.json` OR Node 26 built-in `node:sqlite`, supporting
+  in-memory test isolation mode for `npm test`!).
+- Mount Endpoints in `src/administrator/router.js` (and `src/app.js` listing):
+  * `POST /continuity/evaluate` (stateless evaluation for slider previews; returns Charge vs Relay comparison + recommendation + check failures)
+  * `GET /continuity/state` (returns `{ revision, scenario, approved_plan, custody_state, custody_events, manifest, active_incidents, last_updated_utc }`)
+  * `GET /continuity/stream` (P1 lightweight SSE optional, or keep `GET /continuity/state` clean 2s polling!)
+  * `POST /continuity/approve` (validates current scenario is feasible + on-time; returns HTTP `409` if already approved or `422` if blocked/escalation needed; bumps `revision`)
+  * `POST /continuity/custody/scan` (validates `expected_revision`, `stationary_confirmed === true`, `parcel_code === "EVORA:ORDER-1024"`, `action` `"release" | "accept"`, `driver_id`; rejects stale/duplicate/wrong-driver/pre-release with HTTP `409`/`422`; when `EV-12` accepts, atomically removes `#1024` from `EV-07` manifest, assigns `#1024` once to `EV-12`, marks `CS-12` active incident resolved cleanly, bumps `revision`)
+  * `POST /continuity/reset` (resets state to baseline `draft`, clears test incident & custody logs cleanly).
+- Read active incidents cleanly from Member 2's `incidentStore.js` (`getActiveIncidents()`,
+  `getActiveFailedStationIds()`) so Driver reporting `CS-12` immediately surfaces in
+  `GET /continuity/state` AND triggers `failed_station_ids` inside `/resilience/simulate`!
+
+--- P1 (IF TIME PERMITS BEFORE 04:00 AM) ---
+[P1-M4.4] Multi-Vehicle Relay Candidate Selector in `resilience.js` / `fleetOptimizer.js`
+- Extend `/fleet/replan` response with optional additive array `relay_candidates` when
+  evaluating general fleet vehicles: filters nearby idle/compatible vehicles with
+  `remaining_payload_kg >= order.payload_kg` and conservative SOC above reserve for
+  `to_hub + to_dest + depot_return`, ranking by added detour + SLA preservation.
+- Preserve existing `replanned_assignments` and `unresolved_assignments` contracts untouched!
+
+--- P2 (POST-HACKATHON ROADMAP — DO NOT IMPLEMENT TONIGHT) ---
+[P2-M4.5] JWT/OIDC driver authentication, RBAC guards for Manager vs Driver routes,
+database row-level locking on Postgres, and full multi-shift MILP/VRPTW solver.
+
+================================================================================
+5. RELEVANT SOURCE FILES
+================================================================================
+Express Backend (`team-worktrees/backend-latest/` + merge diffs from `team-worktrees/backend/`):
+- `src/app.js`
+- `src/administrator/router.js`
+- `src/administrator/services/fleetOptimizer.js`
+- `src/administrator/services/reliability.js`
+- `src/administrator/services/resilience.js`
+- `src/administrator/services/scheduler.js`
+- `src/shared/services/energyAdapter.js`
+- `src/shared/services/feasibility.js`
+- `tests/api.test.js` & `tests/core.test.js`
+
+Frontend Continuity & Sync Reference (read-only — match semantics identically):
+- `frontend/src/features/continuity/engine.ts`
+- `frontend/src/features/continuity/reducer.ts`
+- `frontend/src/features/continuity/engine.test.ts`
+- `frontend/src/context/AppStateContext.tsx`
+
+================================================================================
+6. API CONTRACTS
+================================================================================
+Exact JSON request/response schemas, HTTP error codes (`409 Conflict`, `422 Unprocessable Entity`),
+validation rules, and frontend wiring plan for:
+- `GET /continuity/state`
+- `POST /continuity/evaluate`
+- `POST /continuity/approve`
+- `POST /continuity/custody/scan`
+- `POST /continuity/reset`
+- Plus preserved `/fleet/optimize`, `/resilience/simulate`, `/fleet/replan`, `/routes/reliability`
+are all documented verbatim in `05-API-Integration-Contracts.txt` Section 4.
+
+================================================================================
+7. TESTING REQUIREMENTS (MANDATORY ACCEPTANCE SUITE)
+================================================================================
+Add automated tests (`tests/continuity.test.js` using `node:test`) covering EVERY case:
+1. Mathematical Exactness:
+   - Default `{ queue: 25, soc: 70, weight: 80, energyFactor: 1 }` -> `recommendation === "relay"`,
+     `charge`: ETA `[79, 32]`, `missed: 1`, `driverMinutes: 113`, `energy: 8.9`, `cost: 568.39`;
+     `relay`: ETA `[43, 58]`, `missed: 0`, `driverMinutes: 80`, `energy: 8.9`, `cost: 258.89`.
+   - `queue: 0` -> `recommendation === "charge"`, ETA[0] === 54 (`14:54`).
+   - `soc: 20` or `weight: 350` -> `recommendation === null`; `POST /continuity/approve` returns HTTP `422`.
+2. State Machine & Atomic Manifest Transfer:
+   - `POST /continuity/custody/scan` BEFORE approve -> HTTP `409`.
+   - `POST /continuity/approve` with `plan: "relay"` -> HTTP `200`, `revision: 1`,
+     manifest owner of `#1024` STILL `"EV-07"`.
+   - Double `approve` -> HTTP `409`.
+   - `accept` by `EV-12` before `EV-07` release -> HTTP `409`.
+   - Wrong `parcel_code` -> HTTP `422`.
+   - `stationary_confirmed: false` -> HTTP `422`.
+   - Wrong `expected_revision` -> HTTP `409`.
+   - Valid `EV-07` `release` -> `custody_state: "released"`, owner STILL `"EV-07"`.
+   - Duplicate `EV-07` `release` -> HTTP `409`.
+   - Valid `EV-12` `accept` -> `custody_state: "transferred"`, `manifest["EV-07"]` has ZERO `#1024`,
+     `manifest["EV-12"]` has `#1024` ONCE!
+   - `POST /continuity/reset` restores baseline `draft` cleanly.
+3. Run full existing `npm test` suite — 100% pass, 0 skips.
+
+================================================================================
+8. GIT BRANCH & COMMIT INSTRUCTIONS
+================================================================================
+- Start cleanly from `origin/feature/backend-updates`, apply `energyAdapter` / `station_catalog`
+  fixes, then build Continuity modules cleanly:
+  git fetch origin
+  git checkout -b feature/continuity-engine-backend origin/feature/backend-updates
+- Coordinate file ownership with Member 1 (`orsClient`, `geocoder`, `detour`) &
+  Member 2 (`ocmClient`, `incidentStore`, `scheduler`).
+- Keep `src/shared/data/continuity-state.json` gitignored (or factory-reset before commit).
+- NEVER commit `.env` or live API keys.
+- Commit cleanly: `feat(continuity): add backend evaluation, approval, custody state machine and persistence`
+- Push to: `git push -u origin feature/continuity-engine-backend`
+
+================================================================================
+9. DEFINITION OF DONE
+================================================================================
+- Express `:8002` evaluates, validates, approves, persists, and atomically transfers
+  Order #1024 across phone/laptop browsers using the exact Continuity math & state rules.
+- All unit + API acceptance tests (including negative custody rejection cases) pass cleanly.
+================================================================================

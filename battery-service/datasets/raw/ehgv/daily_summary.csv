@@ -1,0 +1,25 @@
+truck_id,date,weekday,worked,distance_km,energy_used_kwh,propulsion_kwh,regen_kwh,energy_source,kwh_per_km,soc_min_pct,soc_max_pct,away_stops,charging_sessions,charging_sessions_away,energy_charged_kwh,charger_energy_delivered_kwh,charger_sessions,depot_energy_cost_gbp,trailer_coupled_share,ambient_temp_mean_c,ambient_temp_min_c,tms_trips,tms_pallet_spaces,tms_max_pallet_spaces,tms_weight_kg,tms_max_weight_kg,tms_consignments,tms_delivery_places,tms_pickup_places,note
+A,2026-11-23,Mon,False,0.1,21.0,0.1,0.0,vehicle_counter,,86.0,93.0,0,0.0,0.0,0.0,0.0,0,0.0,0.0,4.4,0.3125,0,0,0,0.0,0.0,2,2,2,
+A,2026-11-24,Tue,True,240.8,356.0,385.4,65.1,vehicle_counter,1.478,19.0,100.0,6,3.0,0.0,148.0,152.5,3,32.48,0.78,5.0,1.75,2,27,17,23629.0,16429.0,18,12,10,
+A,2026-11-25,Wed,True,193.1,270.0,297.7,63.3,vehicle_counter,1.398,21.0,100.0,14,2.0,0.0,353.0,359.0,3,66.34,0.68,5.3,1.3125,2,19,10,8552.0,4413.0,12,7,12,
+A,2026-11-26,Thu,True,14.4,22.0,14.0,3.4,vehicle_counter,,38.0,100.0,0,2.0,0.0,248.0,259.0,2,47.24,0.0,5.0,3.8125,1,24,24,21098.9,21098.9,7,7,5,Qargo shows a 24-pallet trip but the truck only ran 14 km; the job was probably run by another unit.
+A,2026-11-27,Fri,True,128.8,216.0,221.2,39.8,vehicle_counter,1.677,37.0,100.0,7,1.0,0.0,220.0,238.4,1,56.89,0.69,3.9,2.4375,1,25,25,17757.0,17757.0,13,7,7,
+A,2026-11-28,Sat,False,0.0,6.0,0.0,0.0,vehicle_counter,,98.0,100.0,0,0.0,0.0,0.0,3.7,0,0.64,,5.4,4.25,0,0,0,0.0,0.0,0,0,0,
+A,2026-11-29,Sun,False,0.0,8.0,0.0,0.0,vehicle_counter,,95.0,98.0,0,0.0,0.0,0.0,0.0,0,0.0,,9.3,8.9375,0,0,0,0.0,0.0,0,0,0,
+A,2026-11-30,Mon,True,78.7,127.0,112.2,17.2,vehicle_counter,1.614,58.0,100.0,1,1.0,0.0,148.0,150.8,1,36.59,0.47,12.3,7.5625,0,0,0,0.0,0.0,0,0,0,"Qargo has no trip against this truck although it ran 79 km; the work was probably booked against another unit, a known Qargo gap."
+A,2026-12-01,Tue,True,205.6,255.0,279.8,54.1,vehicle_counter,1.24,41.0,100.0,12,2.0,0.0,229.0,89.8,2,21.32,0.9,12.9,11.1875,3,29,13,8615.3,3367.0,12,10,12,
+A,2026-12-02,Wed,False,0.5,10.0,0.3,0.0,vehicle_counter,,49.0,100.0,0,0.0,0.0,0.0,190.2,0,33.02,0.0,13.3,10.125,0,0,0,0.0,0.0,0,0,0,
+A,2026-12-03,Thu,True,245.2,310.0,346.9,70.3,vehicle_counter,1.264,39.0,97.0,9,3.0,0.0,323.0,170.1,4,39.89,0.88,10.2,8.5625,2,41,22,13353.1,8613.1,17,11,14,
+A,2026-12-04,Fri,False,0.0,0.0,0.0,0.0,vehicle_counter,,47.0,100.0,0,0.0,0.0,0.0,196.2,0,34.06,0.0,11.2,10.375,0,0,0,0.0,0.0,2,2,1,
+B,2026-11-23,Mon,True,117.2,,,,not_available,,,,17,,,,3.9,1,0.95,,,,2,22,11,6161.0,3824.0,24,23,17,
+B,2026-11-24,Tue,True,158.0,,,,not_available,,,,20,,,,166.2,1,28.92,,,,2,16,13,6857.8,4157.8,16,16,12,
+B,2026-11-25,Wed,True,136.7,,,,not_available,,,,13,,,,255.0,1,48.48,,,,2,19,12,11911.0,6942.0,13,11,13,
+B,2026-11-26,Thu,True,190.8,,,,not_available,,,,18,,,,174.2,1,33.73,,,,2,21,13,6908.0,4840.0,17,14,17,
+B,2026-11-27,Fri,True,134.4,,,,not_available,,,,17,,,,183.7,1,31.89,,,,2,20,10,4774.1,3575.0,11,10,10,
+B,2026-11-28,Sat,False,0.0,,,,not_available,,,,0,,,,183.2,1,31.81,,,,0,0,0,0.0,0.0,0,0,0,
+B,2026-11-29,Sun,False,0.0,,,,not_available,,,,0,,,,0.0,0,0.0,,,,0,0,0,0.0,0.0,0,0,0,
+B,2026-11-30,Mon,True,170.8,,,,not_available,,,,14,,,,56.8,1,13.79,,,,1,15,15,3521.5,3521.5,16,15,15,
+B,2026-12-01,Tue,True,186.4,,,,not_available,,,,18,,,,231.8,2,46.68,,,,2,18,12,4249.0,3350.0,21,20,17,
+B,2026-12-02,Wed,False,1.0,,,,not_available,,96.4,97.6,0,0.0,0.0,0.0,132.5,0,23.0,,,,0,0,0,0.0,0.0,5,5,3,Telematics reset day: odometer and speed readings around the reset are unreliable; battery signals start this evening.
+B,2026-12-03,Thu,True,161.7,189.4,195.7,50.7,vehicle_counter,1.171,38.4,100.0,16,2.0,0.0,82.0,84.0,2,20.39,,,,2,15,10,3124.0,1563.0,16,15,13,
+B,2026-12-04,Fri,True,168.5,197.0,227.5,70.7,vehicle_counter,1.169,38.8,100.0,18,2.0,0.0,202.0,206.6,2,41.5,,,,2,19,11,8867.3,5788.3,15,15,15,

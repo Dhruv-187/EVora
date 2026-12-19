@@ -259,7 +259,7 @@ export function DriverDashboardPage() {
   };
 
   return (
-    <div className="min-h-dvh bg-[var(--surface-application)] pb-24 text-[var(--text-primary)]">
+    <div className="min-h-dvh w-full overflow-x-hidden bg-[var(--surface-application)] pb-24 text-[var(--text-primary)]">
       {/* Compact Top Role Bar (Mobile-first, supports direct switch to Admin / Manager) */}
       <header className="sticky top-0 z-30 border-b border-[var(--navigation-border)] bg-[var(--surface-sidebar)] px-3 py-2.5 text-white">
         <div className="mx-auto flex max-w-xl flex-wrap items-center justify-between gap-2">

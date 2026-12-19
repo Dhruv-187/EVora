@@ -10,6 +10,17 @@ import React, {
 } from "react";
 import { getMlHealth, getMlModelInfo, getOpsHealth } from "../api/battery";
 import { fetchChargers } from "../api/charging";
+import {
+  approveContinuityPlanApi,
+  fetchContinuityState,
+  reportChargerIncidentApi,
+  resetChargerIncidentsApi,
+  resetContinuityApi,
+  resolveChargerIncidentApi,
+  scanContinuityCustodyApi,
+  type BackendContinuityState,
+  type BackendIncidentRecord,
+} from "../api/continuity";
 import { optimizeFleetDispatch, type FleetOptimizeResponse } from "../api/optimization";
 import { replanFleetOutage, simulateChargerOutage } from "../api/resilience";
 import {
@@ -254,10 +265,112 @@ function mapScheduleSessions(apiSchedule: any): ChargingSessionSlot[] {
   });
 }
 
+function mapBackendIncidentRecord(r: BackendIncidentRecord): ChargerIncidentReport {
+  return {
+    eventId: r.event_id,
+    stationId: r.station_id,
+    stationName: r.station_name,
+    driverId: r.driver_id,
+    driverName: r.driver_name,
+    observedAt: r.observed_at,
+    observedAtIst: formatIstHhMm(r.observed_at, nowIstHhMm()),
+    expiresAt: r.expires_at,
+    expiresAtIst: formatIstHhMm(r.expires_at, nowIstHhMm()),
+    eventType: r.event_type,
+    queueDelayMin: r.queue_delay_min ?? undefined,
+    sourceMethod: r.source_method,
+    scenarioId: r.scenario_id,
+    note: r.note ?? undefined,
+    revision: 0,
+    status: r.status === "resolved" ? "resolved" : "active",
+  };
+}
+
+function buildContinuityRecoverySummary(
+  planId: ContinuityPlanId,
+  evaluation: ContinuityEvaluation,
+  queueMinutes: number,
+  chargersList: ChargerStation[],
+  vehiclesList: DemoVehicle[],
+  ts: string
+): SharedRecoveryPlanSummary {
+  const chargePlan = evaluation.plans.find((p) => p.id === "charge");
+  const relayPlan = evaluation.plans.find((p) => p.id === "relay");
+  const cs09 = chargersList.find((c) => c.id === "CS-09");
+  const ev07AltRoute = vehiclesList.find((v) => v.vehicle_id === "EV-07")?.alt_route_coords ?? [];
+
+  if (planId === "charge") {
+    return {
+      failedStationId: "CS-12",
+      failedStationName: "CS-12 · Manish Nagar",
+      backupStationId: "CS-09",
+      backupStationName: cs09?.name ?? "CS-09 · Wardha Road Plaza",
+      backupStationAddress: cs09?.address,
+      originalDistanceKm: 17.3,
+      recoveryDistanceKm: 19.1,
+      originalDurationMin: 34,
+      recoveryDurationMin: (chargePlan?.eta[0] ?? 79) - 10,
+      extraDetourMin: queueMinutes + evaluation.chargingMinutes,
+      originalEnergyKwh: 5.2,
+      recoveryEnergyKwh: chargePlan?.energy ?? 8.9,
+      recoveryConservativeKwh: chargePlan?.energy ?? 8.9,
+      energySource: "scenario_continuity_engine",
+      chargeDurationMin: evaluation.chargingMinutes,
+      energyDeliveredKwh: Number(evaluation.needed.toFixed(2)),
+      originalArrivalSocPct: 6,
+      disruptedArrivalSocPct: 6,
+      recoveryArrivalSocPct: chargePlan?.ends[0] ?? 10,
+      disruptedRisk: "Critical — Reserve Breach",
+      recoveryRisk:
+        (chargePlan?.missed ?? 0) === 0 ? "Mitigated via Backup Charge" : "Late Delivery",
+      recoveryRouteCoords: ev07AltRoute,
+      driverInstructions: `Wait & charge plan approved: Proceed to ${
+        cs09?.name ?? "CS-09"
+      } at ${formatMinutesAfter1400(evaluation.backupStart)} IST (~${
+        evaluation.chargingMinutes
+      } min charge).`,
+      confirmedAtIst: ts,
+    };
+  }
+
+  return {
+    failedStationId: "CS-12",
+    failedStationName: "CS-12 · Manish Nagar",
+    backupStationId: "CS-09",
+    backupStationName: "Authorized Transfer Hub (Wardha Corridor)",
+    backupStationAddress: "Wardha Corridor Staffed Hub, Nagpur",
+    originalDistanceKm: 17.3,
+    recoveryDistanceKm: 18.4,
+    originalDurationMin: 34,
+    recoveryDurationMin: (relayPlan?.eta[0] ?? 43) - 10,
+    extraDetourMin: 5,
+    originalEnergyKwh: 5.2,
+    recoveryEnergyKwh: relayPlan?.energy ?? 8.9,
+    recoveryConservativeKwh: relayPlan?.energy ?? 8.9,
+    energySource: "scenario_continuity_engine",
+    chargeDurationMin: 0,
+    energyDeliveredKwh: 0,
+    originalArrivalSocPct: 6,
+    disruptedArrivalSocPct: 6,
+    recoveryArrivalSocPct: relayPlan?.ends[1] ?? 40.3,
+    disruptedRisk: "Critical — CS-12 Unavailable",
+    recoveryRisk: "2/2 On-Time via Hub Relay",
+    recoveryRouteCoords: ev07AltRoute,
+    driverInstructions: `Relay approved: EV-07 & EV-12 meet at Authorized Hub at ${formatMinutesAfter1400(
+      evaluation.meet
+    )} IST. Parcel ownership stays on EV-07 until EV-12 confirms QR receipt.`,
+    confirmedAtIst: ts,
+  };
+}
+
 export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const tabIdRef = useRef<string>("");
   const channelRef = useRef<BroadcastChannel | null>(null);
   const syncRevisionRef = useRef<number>(0);
+  const serverRevRef = useRef<number>(0);
+  const serverIncSigRef = useRef<string>("");
+  const mutatingCountRef = useRef<number>(0);
+  const continuityQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
     if (!tabIdRef.current) {
@@ -323,11 +436,207 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     continuityReducer,
     INITIAL_CONTINUITY_STATE
   );
+  const activeDriverIdRef = useRef<ContinuityDriverId>(continuityState.activeDriverId);
+  activeDriverIdRef.current = continuityState.activeDriverId;
 
   const continuityEvaluation = useMemo(
     () => evaluateContinuity(continuityState.scenario, continuityState.assumptions),
     [continuityState.scenario, continuityState.assumptions]
   );
+
+  const enqueueContinuitySync = useCallback((task: () => Promise<void>) => {
+    mutatingCountRef.current += 1;
+    continuityQueueRef.current = continuityQueueRef.current
+      .then(task)
+      .catch(() => {
+        // Keep optimistic UI state when Ops backend is unreachable or returns conflict
+      })
+      .finally(() => {
+        mutatingCountRef.current = Math.max(0, mutatingCountRef.current - 1);
+      });
+  }, []);
+
+  const applyBackendContinuitySnapshot = useCallback((remote: BackendContinuityState) => {
+    const incList = remote.active_incidents || [];
+    const incSig = incList
+      .map((i) => `${i.event_id}:${i.status}:${i.event_type}:${i.observed_at}`)
+      .join("|");
+
+    if (remote.revision === serverRevRef.current && incSig === serverIncSigRef.current) {
+      return;
+    }
+
+    // Remote device reset backend state back to draft
+    if (remote.revision === 0 && incList.length === 0 && serverRevRef.current > 0) {
+      serverRevRef.current = 0;
+      serverIncSigRef.current = "";
+      dispatchIncident({ type: "RESET_INCIDENTS" });
+      dispatchContinuity({ type: "RESET_CONTINUITY" });
+      setVehicles(INITIAL_VEHICLES);
+      setOrders(INITIAL_ORDERS);
+      setChargers(INITIAL_DEMO_CHARGERS);
+      setRecoveryPlanApplied(false);
+      setSharedRecoveryPlan(null);
+      setDriverDeliveryStatus("Assigned");
+      setDriverRouteAcknowledged(false);
+      setFailedStationIds(["CS-12"]);
+      return;
+    }
+
+    serverRevRef.current = remote.revision;
+    serverIncSigRef.current = incSig;
+
+    if (incList.length > 0 || incSig !== "") {
+      const mappedReports = incList.map((r) => ({
+        ...mapBackendIncidentRecord(r),
+        revision: remote.revision,
+      }));
+      const activeInc = mappedReports.find(
+        (r) => r.status === "active" && (r.eventType === "failed" || r.eventType === "queue_delay")
+      );
+      dispatchIncident({
+        type: "HYDRATE_INCIDENTS",
+        state: { reports: mappedReports, activeIncidentId: activeInc?.eventId ?? null },
+      });
+
+      const byStation = new Map<string, ChargerIncidentReport>();
+      for (const r of mappedReports) {
+        if (r.status === "active" && !byStation.has(r.stationId)) {
+          byStation.set(r.stationId, r);
+        }
+      }
+      if (byStation.size > 0) {
+        setChargers((prev) =>
+          prev.map((c) => {
+            const rep = byStation.get(c.id);
+            if (!rep) return c;
+            if (rep.eventType === "failed") {
+              return {
+                ...c,
+                is_offline_simulated: true,
+                driver_reported_status: "unavailable" as const,
+                driver_reported_at_ist: rep.observedAtIst,
+                driver_reported_note: rep.note ?? "Driver reported unavailable",
+                driver_reported_queue_min: null,
+              };
+            }
+            if (rep.eventType === "queue_delay") {
+              return {
+                ...c,
+                driver_reported_status: "queue_delay" as const,
+                driver_reported_at_ist: rep.observedAtIst,
+                driver_reported_queue_min: rep.queueDelayMin ?? 25,
+                driver_reported_note: rep.note ?? `Queue delay ~${rep.queueDelayMin ?? 25} min`,
+              };
+            }
+            return {
+              ...c,
+              is_offline_simulated: false,
+              driver_reported_status: "working" as const,
+              driver_reported_at_ist: rep.observedAtIst,
+              driver_reported_queue_min: null,
+            };
+          })
+        );
+        const failed = getActiveFailedStationIds(mappedReports);
+        if (failed.length > 0) setFailedStationIds(failed);
+      }
+    }
+
+    if (remote.revision > 0 || remote.approved_plan) {
+      const hydratedContinuity: ContinuityState = {
+        scenario: remote.scenario,
+        assumptions: remote.assumptions,
+        approvedPlan: remote.approved_plan,
+        approvedRevision: remote.revision,
+        approvedAtIst: remote.approved_at_ist,
+        custodyState: remote.custody_state,
+        custodyEvents: (remote.custody_events || []).map((ev) => ({
+          eventId: ev.event_id,
+          action: ev.action,
+          driverId: ev.driver_id,
+          parcelCode: ev.parcel_code,
+          sourceMethod: ev.source_method,
+          planRevision: ev.plan_revision,
+          timestampIst: ev.timestamp_ist,
+          previousState: ev.previous_state,
+          nextState: ev.next_state,
+        })),
+        activeDriverId: activeDriverIdRef.current,
+        lastMessage:
+          remote.custody_state === "transferred"
+            ? "Custody transfer confirmed and synced across devices. Ownership updated to EV-12."
+            : remote.approved_plan
+            ? `Synced ${remote.approved_plan === "relay" ? "Transfer at hub" : "Wait & charge"} plan (rev ${remote.revision}).`
+            : "",
+        lastError: null,
+      };
+      dispatchContinuity({ type: "HYDRATE_CONTINUITY", state: hydratedContinuity });
+
+      if (remote.approved_plan) {
+        const evalRes = evaluateContinuity(remote.scenario, remote.assumptions);
+        setRecoveryPlanApplied(true);
+        setSharedRecoveryPlan(
+          buildContinuityRecoverySummary(
+            remote.approved_plan,
+            evalRes,
+            remote.scenario.queue,
+            INITIAL_DEMO_CHARGERS,
+            INITIAL_VEHICLES,
+            remote.approved_at_ist ?? nowIstHhMm()
+          )
+        );
+
+        if (remote.custody_state === "transferred") {
+          const relayPlan = evalRes.plans.find((p) => p.id === "relay");
+          const urgentEta = formatMinutesAfter1400(relayPlan?.eta[0] ?? 43);
+          setOrders((prev) =>
+            prev.map((o) =>
+              o.order_id === "#1024"
+                ? {
+                    ...o,
+                    assigned_vehicle_id: "EV-12",
+                    plan_status: "Approved",
+                    eta_ist: urgentEta,
+                    arrival_soc_pct: relayPlan?.ends[1] ?? o.arrival_soc_pct,
+                    selection_explanation:
+                      "Transferred at Authorized Hub from EV-07 to EV-12 (synced backend custody state)",
+                  }
+                : o
+            )
+          );
+          setVehicles((prev) =>
+            prev.map((v) => {
+              if (v.vehicle_id === "EV-07") {
+                return {
+                  ...v,
+                  order_id: null,
+                  current_assignment: "Return to Nagpur Depot (cargo transferred)",
+                  destination_label: "Nagpur Central Depot",
+                  eta_ist: formatMinutesAfter1400(evalRes.handoffEnd + 9),
+                  risk: "Low",
+                  status: "In Transit",
+                };
+              }
+              if (v.vehicle_id === "EV-12") {
+                return {
+                  ...v,
+                  order_id: "#1024",
+                  current_assignment: "Order #1024 · MIHAN (accepted via QR relay)",
+                  destination_label: "MIHAN Logistics Park",
+                  eta_ist: urgentEta,
+                  risk: "Low",
+                  status: "In Transit",
+                };
+              }
+              return v;
+            })
+          );
+          setDriverDeliveryStatus("En Route");
+        }
+      }
+    }
+  }, []);
 
   const broadcastSnapshot = useCallback((payload: Omit<SyncPayload, "senderTabId">) => {
     const full: SyncPayload = { ...payload, senderTabId: tabIdRef.current };
@@ -580,8 +889,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       } catch {
         // Keep explicitly labeled initial snapshot if live call fails
       }
+
+      try {
+        const remoteContinuity = await fetchContinuityState();
+        applyBackendContinuitySnapshot(remoteContinuity);
+      } catch {
+        // Keep local scenario if Continuity API is offline
+      }
     }
-  }, [applyOptimizerSnapshot, checkServiceHealth]);
+  }, [applyBackendContinuitySnapshot, applyOptimizerSnapshot, checkServiceHealth]);
 
   useEffect(() => {
     void refreshHealthAndChargers();
@@ -594,6 +910,24 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }, intervalMs);
     return () => window.clearInterval(id);
   }, [opsOnline, mlOnline, checkServiceHealth]);
+
+  // Cross-device backend state synchronization poll (Express persistence)
+  useEffect(() => {
+    if (opsOnline !== true) return;
+    const id = window.setInterval(() => {
+      if (mutatingCountRef.current > 0) return;
+      void fetchContinuityState()
+        .then((remote) => {
+          if (mutatingCountRef.current === 0) {
+            applyBackendContinuitySnapshot(remote);
+          }
+        })
+        .catch(() => {
+          // Non-fatal background sync miss
+        });
+    }, 4000);
+    return () => window.clearInterval(id);
+  }, [opsOnline, applyBackendContinuitySnapshot]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -988,26 +1322,49 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }): Promise<ChargerIncidentReport> => {
       const station = chargers.find((c) => c.id === payload.stationId);
       const driverVehicle = vehicles.find((v) => v.vehicle_id === continuityState.activeDriverId) ?? vehicles[0];
+      const nextRev = syncRevisionRef.current + 1;
       const now = new Date();
       const expires = new Date(now.getTime() + 30 * 60000);
-      const obsIst = nowIstHhMm();
-      const expIst = expires.toLocaleTimeString("en-IN", {
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-        timeZone: "Asia/Kolkata",
-      });
-      const nextRev = syncRevisionRef.current + 1;
+
+      let canonicalEventId = `inc-${payload.stationId}-${nextRev}`;
+      let observedIso = now.toISOString();
+      let expiresIso = expires.toISOString();
+
+      try {
+        mutatingCountRef.current += 1;
+        const created = await reportChargerIncidentApi({
+          station_id: payload.stationId,
+          station_name: station?.name ?? payload.stationId,
+          driver_id: driverVehicle.vehicle_id,
+          driver_name: driverVehicle.driver,
+          event_type: payload.eventType,
+          queue_delay_min: payload.queueDelayMin ?? null,
+          source_method: payload.sourceMethod,
+          scenario_id: "nagpur-cs12-continuity",
+          note: payload.note,
+        });
+        canonicalEventId = created.event_id || canonicalEventId;
+        observedIso = created.observed_at || observedIso;
+        expiresIso = created.expires_at || expiresIso;
+        setIncidentApiError(null);
+      } catch {
+        setIncidentApiError("Ops backend offline — incident saved in local browser state.");
+      } finally {
+        mutatingCountRef.current = Math.max(0, mutatingCountRef.current - 1);
+      }
+
+      const obsIst = formatIstHhMm(observedIso, nowIstHhMm());
+      const expIst = formatIstHhMm(expiresIso, obsIst);
 
       const report: ChargerIncidentReport = {
-        eventId: `inc-${payload.stationId}-${nextRev}`,
+        eventId: canonicalEventId,
         stationId: payload.stationId,
         stationName: station?.name ?? payload.stationId,
         driverId: driverVehicle.vehicle_id,
         driverName: driverVehicle.driver,
-        observedAt: now.toISOString(),
+        observedAt: observedIso,
         observedAtIst: obsIst,
-        expiresAt: expires.toISOString(),
+        expiresAt: expiresIso,
         expiresAtIst: expIst,
         eventType: payload.eventType,
         queueDelayMin: payload.queueDelayMin,
@@ -1022,6 +1379,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         type: "RECORD_REPORT",
         report,
       });
+      serverIncSigRef.current = nextIncidentState.reports
+        .map((r) => `${r.eventId}:${r.status}:${r.eventType}:${r.observedAt}`)
+        .join("|");
       dispatchIncident({ type: "RECORD_REPORT", report });
 
       // Never mutate raw OCM availability_source; update UI status overlay cleanly
@@ -1131,12 +1491,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     (eventId: string) => {
       const nextIncident = incidentReducer(incidentState, { type: "RESOLVE_INCIDENT", eventId });
       dispatchIncident({ type: "RESOLVE_INCIDENT", eventId });
+      serverIncSigRef.current = nextIncident.reports
+        .map((r) => `${r.eventId}:${r.status}:${r.eventType}:${r.observedAt}`)
+        .join("|");
       const nextRev = syncRevisionRef.current + 1;
       broadcastSnapshot({
         kind: "STATE",
         revision: nextRev,
         incidentState: nextIncident,
       });
+      void resolveChargerIncidentApi(eventId).catch(() => {});
     },
     [incidentState, broadcastSnapshot]
   );
@@ -1178,71 +1542,25 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         timestampIst: ts,
       });
 
-      const chargePlan = continuityEvaluation.plans.find((p) => p.id === "charge");
-      const relayPlan = continuityEvaluation.plans.find((p) => p.id === "relay");
+      const scenarioSnapshot = { ...continuityState.scenario };
+      enqueueContinuitySync(async () => {
+        const remote = await approveContinuityPlanApi({
+          plan: planId,
+          scenario: scenarioSnapshot,
+        });
+        serverRevRef.current = remote.revision;
+      });
 
-      const cs09 = chargers.find((c) => c.id === "CS-09");
-      const nextSummary: SharedRecoveryPlanSummary =
-        planId === "charge"
-          ? {
-              failedStationId: "CS-12",
-              failedStationName: "CS-12 · Manish Nagar",
-              backupStationId: "CS-09",
-              backupStationName: cs09?.name ?? "CS-09 · Wardha Road Plaza",
-              backupStationAddress: cs09?.address,
-              originalDistanceKm: 17.3,
-              recoveryDistanceKm: 19.1,
-              originalDurationMin: 34,
-              recoveryDurationMin: (chargePlan?.eta[0] ?? 79) - 10,
-              extraDetourMin: continuityState.scenario.queue + continuityEvaluation.chargingMinutes,
-              originalEnergyKwh: 5.2,
-              recoveryEnergyKwh: chargePlan?.energy ?? 8.9,
-              recoveryConservativeKwh: chargePlan?.energy ?? 8.9,
-              energySource: "scenario_continuity_engine",
-              chargeDurationMin: continuityEvaluation.chargingMinutes,
-              energyDeliveredKwh: Number(continuityEvaluation.needed.toFixed(2)),
-              originalArrivalSocPct: 6,
-              disruptedArrivalSocPct: 6,
-              recoveryArrivalSocPct: chargePlan?.ends[0] ?? 10,
-              disruptedRisk: "Critical — Reserve Breach",
-              recoveryRisk:
-                (chargePlan?.missed ?? 0) === 0 ? "Mitigated via Backup Charge" : "Late Delivery",
-              recoveryRouteCoords: vehicles.find((v) => v.vehicle_id === "EV-07")?.alt_route_coords ?? [],
-              driverInstructions: `Wait & charge plan approved: Proceed to ${
-                cs09?.name ?? "CS-09"
-              } at ${formatMinutesAfter1400(continuityEvaluation.backupStart)} IST (~${
-                continuityEvaluation.chargingMinutes
-              } min charge).`,
-              confirmedAtIst: ts,
-            }
-          : {
-              failedStationId: "CS-12",
-              failedStationName: "CS-12 · Manish Nagar",
-              backupStationId: "CS-09",
-              backupStationName: "Authorized Transfer Hub (Wardha Corridor)",
-              backupStationAddress: "Wardha Corridor Staffed Hub, Nagpur",
-              originalDistanceKm: 17.3,
-              recoveryDistanceKm: 18.4,
-              originalDurationMin: 34,
-              recoveryDurationMin: (relayPlan?.eta[0] ?? 43) - 10,
-              extraDetourMin: 5,
-              originalEnergyKwh: 5.2,
-              recoveryEnergyKwh: relayPlan?.energy ?? 8.9,
-              recoveryConservativeKwh: relayPlan?.energy ?? 8.9,
-              energySource: "scenario_continuity_engine",
-              chargeDurationMin: 0,
-              energyDeliveredKwh: 0,
-              originalArrivalSocPct: 6,
-              disruptedArrivalSocPct: 6,
-              recoveryArrivalSocPct: relayPlan?.ends[1] ?? 40.3,
-              disruptedRisk: "Critical — CS-12 Unavailable",
-              recoveryRisk: "2/2 On-Time via Hub Relay",
-              recoveryRouteCoords: vehicles.find((v) => v.vehicle_id === "EV-07")?.alt_route_coords ?? [],
-              driverInstructions: `Relay approved: EV-07 & EV-12 meet at Authorized Hub at ${formatMinutesAfter1400(
-                continuityEvaluation.meet
-              )} IST. Parcel ownership stays on EV-07 until EV-12 confirms QR receipt.`,
-              confirmedAtIst: ts,
-            };
+      const chargePlan = continuityEvaluation.plans.find((p) => p.id === "charge");
+
+      const nextSummary = buildContinuityRecoverySummary(
+        planId,
+        continuityEvaluation,
+        continuityState.scenario.queue,
+        chargers,
+        vehicles,
+        ts
+      );
 
       const nextNotifications: AppNotification[] = [
         {
@@ -1300,6 +1618,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       failedStationIds,
       driverDeliveryStatus,
       broadcastSnapshot,
+      enqueueContinuitySync,
     ]
   );
 
@@ -1336,6 +1655,19 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       });
 
       if (nextContinuity.lastError) return;
+
+      enqueueContinuitySync(async () => {
+        const expectedServerRev = serverRevRef.current > 0 ? serverRevRef.current : 1;
+        const remote = await scanContinuityCustodyApi({
+          action: payload.action,
+          driver_id: payload.driverId,
+          parcel_code: payload.code,
+          expected_revision: expectedServerRev,
+          stationary_confirmed: payload.stationaryConfirmed,
+          source_method: payload.sourceMethod,
+        });
+        serverRevRef.current = remote.revision;
+      });
 
       const nextRev = syncRevisionRef.current + 1;
       let nextVehicles = vehicles;
@@ -1460,6 +1792,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       sharedRecoveryPlan,
       driverRouteAcknowledged,
       broadcastSnapshot,
+      enqueueContinuitySync,
     ]
   );
 
@@ -1612,7 +1945,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     dispatchIncident({ type: "RESET_INCIDENTS" });
     dispatchContinuity({ type: "RESET_CONTINUITY" });
     broadcastSnapshot({ kind: "RESET", revision: 0 });
-  }, [baselineOptResult, broadcastSnapshot]);
+    serverRevRef.current = 0;
+    serverIncSigRef.current = "";
+    enqueueContinuitySync(async () => {
+      await Promise.allSettled([resetContinuityApi(), resetChargerIncidentsApi()]);
+      serverRevRef.current = 0;
+      serverIncSigRef.current = "";
+    });
+  }, [baselineOptResult, broadcastSnapshot, enqueueContinuitySync]);
 
   return (
     <AppStateContext.Provider

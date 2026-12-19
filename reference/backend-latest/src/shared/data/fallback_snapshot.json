@@ -1,0 +1,180 @@
+[
+  {
+    "ID": 1001,
+    "AddressInfo": {
+      "Title": "Connaught Place Fast DC Hub",
+      "AddressLine1": "Block B, Inner Circle, Connaught Place",
+      "Town": "New Delhi",
+      "StateOrProvince": "Delhi",
+      "Postcode": "110001",
+      "Latitude": 28.6315,
+      "Longitude": 77.2167
+    },
+    "OperatorInfo": { "Title": "VoltGrid Sample" },
+    "StatusType": { "ID": 50, "IsOperational": true },
+    "DateLastStatusUpdate": "2026-11-15T10:00:00Z",
+    "NumberOfPoints": 3,
+    "Connections": [
+      {
+        "ConnectionTypeID": 33,
+        "ConnectionType": { "Title": "CCS (Type 2)" },
+        "CurrentType": { "Title": "DC" },
+        "PowerKW": 60,
+        "Quantity": 2
+      },
+      {
+        "ConnectionTypeID": 25,
+        "ConnectionType": { "Title": "Type 2 (Socket Only)" },
+        "CurrentType": { "Title": "AC (Three-Phase)" },
+        "PowerKW": 22,
+        "Quantity": 1
+      }
+    ]
+  },
+  {
+    "ID": 1002,
+    "AddressInfo": {
+      "Title": "ITO Fleet Charging Plaza",
+      "AddressLine1": "Indraprastha Marg, ITO",
+      "Town": "New Delhi",
+      "StateOrProvince": "Delhi",
+      "Postcode": "110002",
+      "Latitude": 28.6279,
+      "Longitude": 77.2412
+    },
+    "OperatorInfo": { "Title": "MetroCharge Sample" },
+    "StatusType": { "ID": 50, "IsOperational": true },
+    "DateLastStatusUpdate": "2026-11-18T08:30:00Z",
+    "NumberOfPoints": 2,
+    "Connections": [
+      {
+        "ConnectionTypeID": 33,
+        "ConnectionType": { "Title": "CCS (Type 2)" },
+        "CurrentType": { "Title": "DC" },
+        "PowerKW": 50,
+        "Quantity": 1
+      },
+      {
+        "ConnectionTypeID": 2,
+        "ConnectionType": { "Title": "CHAdeMO" },
+        "CurrentType": { "Title": "DC" },
+        "PowerKW": 50,
+        "Quantity": 1
+      }
+    ]
+  },
+  {
+    "ID": 1003,
+    "AddressInfo": {
+      "Title": "Akshardham Expressway Superhub",
+      "AddressLine1": "NH-24 near Akshardham Temple",
+      "Town": "New Delhi",
+      "StateOrProvince": "Delhi",
+      "Postcode": "110092",
+      "Latitude": 28.6127,
+      "Longitude": 77.2773
+    },
+    "OperatorInfo": { "Title": "EcoPower Sample" },
+    "StatusType": { "ID": 50, "IsOperational": true },
+    "DateLastStatusUpdate": "2026-12-01T12:15:00Z",
+    "NumberOfPoints": 4,
+    "Connections": [
+      {
+        "ConnectionTypeID": 33,
+        "ConnectionType": { "Title": "CCS (Type 2)" },
+        "CurrentType": { "Title": "DC" },
+        "PowerKW": 120,
+        "Quantity": 2
+      },
+      {
+        "ConnectionTypeID": 25,
+        "ConnectionType": { "Title": "Type 2 (Socket Only)" },
+        "CurrentType": { "Title": "AC (Three-Phase)" },
+        "PowerKW": 11,
+        "Quantity": 2
+      }
+    ]
+  },
+  {
+    "ID": 1004,
+    "AddressInfo": {
+      "Title": "Mayur Vihar Phase 1 DC Station",
+      "AddressLine1": "Sector 1, Mayur Vihar",
+      "Town": "New Delhi",
+      "StateOrProvince": "Delhi",
+      "Postcode": "110091",
+      "Latitude": 28.6048,
+      "Longitude": 77.2945
+    },
+    "OperatorInfo": { "Title": "VoltGrid Sample" },
+    "StatusType": { "ID": 50, "IsOperational": true },
+    "DateLastStatusUpdate": "2026-11-28T09:00:00Z",
+    "NumberOfPoints": 2,
+    "Connections": [
+      {
+        "ConnectionTypeID": 33,
+        "ConnectionType": { "Title": "CCS (Type 2)" },
+        "CurrentType": { "Title": "DC" },
+        "PowerKW": 30,
+        "Quantity": 2
+      }
+    ]
+  },
+  {
+    "ID": 1005,
+    "AddressInfo": {
+      "Title": "Noida Sector 18 Logistics Charger",
+      "AddressLine1": "Atta Market Road, Sector 18",
+      "Town": "Noida",
+      "StateOrProvince": "Uttar Pradesh",
+      "Postcode": "201301",
+      "Latitude": 28.5708,
+      "Longitude": 77.3261
+    },
+    "OperatorInfo": { "Title": "GreenFleet Sample" },
+    "StatusType": { "ID": 50, "IsOperational": true },
+    "DateLastStatusUpdate": "2026-12-05T14:20:00Z",
+    "NumberOfPoints": 3,
+    "Connections": [
+      {
+        "ConnectionTypeID": 33,
+        "ConnectionType": { "Title": "CCS (Type 2)" },
+        "CurrentType": { "Title": "DC" },
+        "PowerKW": 60,
+        "Quantity": 2
+      },
+      {
+        "ConnectionTypeID": 25,
+        "ConnectionType": { "Title": "Type 2 (Socket Only)" },
+        "CurrentType": { "Title": "AC (Three-Phase)" },
+        "PowerKW": 22,
+        "Quantity": 1
+      }
+    ]
+  },
+  {
+    "ID": 1006,
+    "AddressInfo": {
+      "Title": "Noida Sector 62 Maintenance Depot",
+      "AddressLine1": "Institutional Area, Sector 62",
+      "Town": "Noida",
+      "StateOrProvince": "Uttar Pradesh",
+      "Postcode": "201309",
+      "Latitude": 28.6279,
+      "Longitude": 77.3649
+    },
+    "OperatorInfo": { "Title": "GreenFleet Sample" },
+    "StatusType": { "ID": 100, "IsOperational": false },
+    "DateLastStatusUpdate": "2026-12-10T11:00:00Z",
+    "NumberOfPoints": 2,
+    "Connections": [
+      {
+        "ConnectionTypeID": 33,
+        "ConnectionType": { "Title": "CCS (Type 2)" },
+        "CurrentType": { "Title": "DC" },
+        "PowerKW": 60,
+        "Quantity": 2
+      }
+    ]
+  }
+]

@@ -1,0 +1,195 @@
+================================================================================
+EVORA — CODING AGENT IMPLEMENTATION PROMPT
+MEMBER 2: CHARGING INTELLIGENCE
+================================================================================
+Target Branch: feature/charging-intelligence-final (branched from origin/feature/backend-updates)
+Deadline: 05:00 AM IST (Feature & API integration freeze: 04:00 AM IST)
+Service Owned: Node.js + Express Ops Engine (Port 8002, team-worktrees/backend-latest)
+
+================================================================================
+1. EVORA PROJECT CONTEXT
+================================================================================
+EVora connects Fleet Manager Dashboards, Continuity Recovery, and Mobile Driver
+QR Inspections into one Nagpur EV logistics operations platform:
+- Frontend (React + TypeScript + Vite): http://localhost:5173
+- Ops Backend (Express `:8002`)
+- ML & Battery Engine (FastAPI `:8003`)
+
+Currently on the frontend, the Nagpur Charging Stations view (`ChargingPage.tsx`)
+and Mobile Driver Scan view (`DriverDashboardPage.tsx`) only discover 2 intra-city
+OCM POIs around Nagpur (`ocm-92771`, `ocm-512863`) when querying `/chargers`,
+and QR Charger Incident Reporting (`EVORA:CHARGER:CS-12`) runs only inside
+frontend state (`reportReducer.ts` + same-browser `BroadcastChannel`), NOT in
+shared backend storage.
+
+================================================================================
+2. YOUR ASSIGNED RESPONSIBILITY
+================================================================================
+You own Charging Intelligence on Express (:8002):
+- Expand Nagpur charging-station discovery (`GET /chargers`, `ocmClient.js`, and
+  Nagpur regional offline snapshot in `fallback_snapshot.json`).
+- Enforce strict separation between:
+  1) `listed` (static OCM or static Nagpur corridor directory; `live_availability_status = "unknown"`),
+  2) `driver_reported` (crowdsourced QR/field checks with 30-min expiry & dedupe),
+  3) `ocpi_live` (real verified OCPP/OCPI feed ONLY when configured).
+  NEVER upgrade a station to `"ocpi_live"` Available solely because a driver
+  reported `"working"`.
+- Implement backend Charger Incident Reporting endpoints (`POST /chargers/incidents`,
+  `GET /chargers/incidents`, `POST /chargers/incidents/:eventId/resolve`) with
+  duplicate suppression, expiration (30 min TTL), and automatic scenario status
+  propagation into `/chargers`, `routeCharging.js`, and Member 4's Continuity /
+  `resilience.js` evaluations!
+- Enhance `scheduler.js` to accept station/external `queue_wait_min` (from driver-
+  reported queue delays or continuity scenario controls) cleanly alongside fleet
+  bay conflict avoidance and CC-CV duration estimation (`durationModel.js`).
+
+DO NOT alter OpenRouteService URL/matrix internals (Member 1), ML prediction models
+(Member 3), or Parcel Custody / Continuity approval routes (Member 4). Expose clean
+helper functions from your incident store for Member 4 to read active failed/queued
+stations.
+
+================================================================================
+3. EXISTING IMPLEMENTATION STATUS (INSPECTED CODEBASE)
+================================================================================
+1. `src/shared/data/fallback_snapshot.json` Has ZERO Nagpur Chargers:
+   - Inspected count: 6 POIs, towns: `New Delhi`, `Noida` ONLY.
+   - If OCM fails or rate-limits during the demo, Nagpur falls back to `[]`!
+
+2. Limited OCM Nagpur Radius Results (`ocmClient.js` & `driver/router.js`):
+   - Live `GET /chargers?lat=21.112&lon=79.055&radius_km=50` currently returns
+     mostly `ocm-92771` (`0 kW` CHAdeMO!) and `ocm-512863` (`60 kW DC`), plus
+     distant NH-44 POIs ~58 km south.
+   - `ocmClient.js` uses a single key cache & doesn't set OCM `countrycode=IN` when
+     no key/query hints exist, nor does `normalizer.js` always extract connector kW
+     cleanly when `PowerKW` sits on parent Connection vs station fields.
+
+3. `analyzeRouteChargers` Ignores `station_catalog` Override on `backend-latest`:
+   - In `team-worktrees/backend-latest/src/driver/services/routeCharging.js` line 58,
+     it calls ONLY `ocmClient.fetchChargers({ bbox })`. (Wait: uncommitted edits
+     in `team-worktrees/backend` fixed this! Verify `station_catalog` merges cleanly
+     with `ocmClient` results and respects driver-reported offline filters!).
+
+4. Zero Backend Incident Store for QR Reports:
+   - Frontend `DriverDashboardPage.tsx` decodes `EVORA:CHARGER:CS-12` via `jsQR`,
+     records `eventType: "failed" | "queue_delay" | "working"`, dedupes by
+     `stationId + driverId`, and sets a 30-min expiry. Currently lost on cross-device
+     phone + laptop setup because Express lacks `/chargers/incidents`.
+
+================================================================================
+4. EXACT REQUIRED MODIFICATIONS (PRIORITIZED)
+================================================================================
+
+--- P0 (ESSENTIAL FOR 05:00 AM DEMO) ---
+[P0-M2.1] Create Lightweight Persisted Incident Store & API Endpoints
+- New Files:
+  * `src/shared/services/incidentStore.js` (JSON-file backed store in `src/shared/data/incidents.json`
+    with atomic write + automatic 30-min expiry pruning + export `getActiveIncidents()`,
+    `getActiveFailedStationIds()`, `getStationQueueDelayMin(stationId)`).
+- Mount in `src/driver/router.js` (or shared router):
+  * `POST /chargers/incidents`: records `{ station_id, driver_id, event_type, queue_delay_min?, source_method, scenario_id?, note? }`.
+    - Dedupe rule: if an active non-expired report already exists for `(station_id, driver_id)` within the active scenario, supersede it instead of double-counting!
+    - Expiry rule: `expires_at = observed_at + 30 minutes` (configurable `ttl_minutes`, max 120).
+    - Provenance rule: store under `driver_reported_status` (`"unavailable" | "queue_delay" | "working"`).
+      NEVER overwrite `availability_source` from `"ocm_static_listing"` to `"ocpi_live"`.
+  * `GET /chargers/incidents`: returns active (non-expired, unresolved) & optionally
+    resolved incidents (`include_expired=false`), plus `summary` counts.
+  * `POST /chargers/incidents/:eventId/resolve` and `POST /chargers/incidents/reset`
+    (for clean Hackathon demo reset).
+
+[P0-M2.2] Enrich `GET /chargers` With Driver Incident Overlay & Expanded Nagpur Coverage
+- Files: `src/shared/data/fallback_snapshot.json`, `src/shared/services/ocmClient.js`, `src/driver/router.js`
+- Add curated Nagpur corridor listings (`Nagpur Corridor Snapshot` — Manish Nagar,
+  Wardha Rd Plaza, MIHAN Freight Corridor, Civil Lines Depot, Hingna MIDC, Sadar/Kamptee)
+  into `fallback_snapshot.json` WITH explicit `"DataProvider": { "Title": "EVora Nagpur Corridor Snapshot" }`
+  metadata alongside existing Delhi snapshot entries so `npm test` (Delhi tests!) keeps passing!
+- When `GET /chargers` queries Nagpur (`lat` 20.9–21.4, `lon` 78.8–79.3), merge live OCM
+  POIs (deduped by `id`) + regional fallback snapshot ONLY if OCM returns < 5 stations
+  OR explicit query `include_regional_snapshot=true`, keeping explicit `availability_source`
+  on each item (`"open_charge_map"` vs `"nagpur_demo_fixture"` vs `"ocm_cached_snapshot"`).
+- Overlay active driver incidents onto returned chargers cleanly:
+  `driver_reported_status`, `driver_reported_at`, `driver_reported_queue_min`,
+  `driver_reported_source_method`, `driver_report_expires_at`, WITHOUT modifying
+  `live_availability_status` (keep `"unknown"` unless `ocpi_live`)!
+
+[P0-M2.3] Reconcile `station_catalog` Override & Ranking Incident Awareness
+- Files: `src/driver/services/routeCharging.js`, `src/shared/services/ranking.js`
+- Merge caller-supplied `station_catalog` with OCM results cleanly (avoiding duplicates).
+- In `analyzeRouteChargers()` & `scoreStation()`:
+  - If a station has active `driver_reported_status === "unavailable"` (or `operational_status !== "operational"`),
+    exclude it when `operational_only !== false` (and mark 0 opPts if included).
+  - If `driver_reported_status === "queue_delay"`, add `queue_delay_min` into total wait time
+    and penalize station ranking appropriately in `scoreStation()` so downstream drivers
+    are warned!
+
+--- P1 (IF TIME PERMITS BEFORE 04:00 AM) ---
+[P1-M2.4] Queue Wait-Time Aware Bay Scheduler (`scheduler.js`)
+- File: `src/administrator/services/scheduler.js`
+- Allow `scheduleJobs` to respect optional `station.driver_reported_queue_min` (shifting
+  earliest bay start window by active reported public queue delay) and return
+  `queue_delay_applied_min` + `total_wait_and_charge_min` cleanly per session.
+
+--- P2 (POST-HACKATHON ROADMAP — DO NOT IMPLEMENT TONIGHT) ---
+[P2-M2.5] Live OCPP / OCPI 2.2.1 webhook listener with CPO authentication, automated
+charger health telemetry polling, and time-series bay utilization warehousing.
+
+================================================================================
+5. RELEVANT SOURCE FILES
+================================================================================
+- `src/shared/services/ocmClient.js`
+- `src/shared/services/ocpiAdapter.js`
+- `src/shared/services/normalizer.js`
+- `src/shared/services/spatialMatcher.js`
+- `src/shared/services/ranking.js`
+- `src/shared/services/durationModel.js`
+- `src/shared/data/fallback_snapshot.json`
+- `src/driver/services/routeCharging.js`
+- `src/driver/router.js`
+- `src/administrator/services/scheduler.js`
+- Frontend consumer check (read-only): `frontend/src/api/charging.ts`, `frontend/src/features/incidents/reportReducer.ts`
+
+================================================================================
+6. API CONTRACTS (EXACT ENDPOINTS)
+================================================================================
+1. Existing (Keep Backward-Compatible):
+   - `GET /chargers` (preserve `query`, `meta`, `chargers`; additive optional incident overlay fields on each charger).
+   - `POST /chargers/along-route`
+   - `POST /charging/schedule`
+
+2. New Charging Incident Endpoints:
+   - `POST /chargers/incidents`
+   - `GET /chargers/incidents`
+   - `POST /chargers/incidents/:eventId/resolve`
+   - `POST /chargers/incidents/reset`
+   (Full JSON request/response schemas and validation rules in `05-API-Integration-Contracts.txt`.)
+
+================================================================================
+7. TESTING REQUIREMENTS
+================================================================================
+1. Existing `npm test` MUST continue passing (`GET /chargers?lat=28.62&lon=77.26...` Delhi assertions untouched).
+2. Incident Lifecycle Acceptance Test (add to `tests/api.test.js`):
+   - `POST /chargers/incidents` with `station_id: "CS-12"`, `event_type: "failed"`, `source_method: "qr_upload"` -> returns HTTP `201` with `event_id`, `expires_at`, `status: "active"`.
+   - Submit second report for same `(CS-12, EV-07)` -> verify deduplication (still 1 active report for that driver+station).
+   - Submit invalid `event_type` or `queue_delay_min: -5` -> returns HTTP `422`.
+   - Call `GET /chargers?lat=21.112&lon=79.055&radius_km=50` -> verify `CS-12` carries `driver_reported_status: "unavailable"` AND still has `live_availability_status: "unknown"`, `availability_source` NOT upgraded to `"ocpi_live"`.
+   - Call `POST /chargers/incidents` with `event_type: "working"` -> assert `live_availability_status` REMAINS `"unknown"` (never spoofed live!).
+
+================================================================================
+8. GIT BRANCH & COMMIT INSTRUCTIONS
+================================================================================
+- Start from latest backend branch:
+  git fetch origin
+  git checkout -b feature/charging-intelligence-final origin/feature/backend-updates
+- Coordinate with Member 4 so `src/driver/router.js` and `routeCharging.js` stay aligned.
+- NEVER push secrets in `.env` or `.env.example`.
+- Commit cleanly: `feat(charging): add Nagpur corridor coverage, incident store and queue-aware scheduling`
+- Push to: `git push -u origin feature/charging-intelligence-final`
+
+================================================================================
+9. DEFINITION OF DONE
+================================================================================
+- Nagpur `GET /chargers` reliably returns both live OCM POIs and regional corridor backups
+  with clear provenance (`open_charge_map` vs fixture) and never breaks Delhi unit tests.
+- Driver QR incident reporting persists on `:8002`, dedupes duplicates, expires after TTL,
+  overlays cleanly onto station & route-charging responses, and strictly separates listed vs
+  driver-reported vs live OCPI availability.
+================================================================================

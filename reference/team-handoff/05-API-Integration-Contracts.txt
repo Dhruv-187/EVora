@@ -1,0 +1,366 @@
+================================================================================
+EVORA — BACKEND GAP ANALYSIS & SHARED API INTEGRATION CONTRACTS
+================================================================================
+Prepared For: Backend & ML Team (Members 1–4) + Frontend Integration Sync
+Target Ports: Express Ops (:8002) | FastAPI Battery/ML (:8003) | Vite React (:5173)
+Rule: ZERO breaking changes to existing snake_case contracts currently called by
+      frontend/src/api/{battery,charging,optimization,resilience,routing,telemetry}.ts
+
+================================================================================
+PART A: FULL BACKEND GAP ANALYSIS (TASK 1 DELIVERABLE)
+================================================================================
+
+1. Missing APIs Required by Current Frontend
+   - `POST /chargers/incidents`, `GET /chargers/incidents`, `POST /chargers/incidents/:id/resolve`,
+     `POST /chargers/incidents/reset`: QR charger incident reporting (`EVORA:CHARGER:CS-12`)
+     currently lives only inside React `incidentReducer` + browser `BroadcastChannel`.
+   - `GET /continuity/state`, `POST /continuity/evaluate`, `POST /continuity/approve`,
+     `POST /continuity/custody/scan`, `POST /continuity/reset`: Continuity comparison,
+     plan revision lock, and two-driver custody (`draft -> approved -> released -> transferred`)
+     currently exist only inside frontend TypeScript (`features/continuity/`).
+   - `POST /routes/handoff-preview`: Needed to compute real road geometry/minutes for
+     sender->hub->depot and receiver->hub->urgent->own->depot legs on Nagpur roads.
+   - `POST /battery/relay-check`: FastAPI currently validates single routes (`/battery/analyze`),
+     not two-vehicle multi-leg parcel relay SOC safety traces (`EV-07` + `EV-12`).
+
+2. Features Currently Implemented Only Through Frontend Fixtures / Browser Sync
+   - Cross-tab sync currently uses same-browser `BroadcastChannel("evora-demo-sync-v1")`
+     + `localStorage` (`evora_demo_sync_snapshot_v1`). A smartphone on Wi-Fi cannot receive
+     approved Relay notifications or report `CS-12` incidents to a presenter's laptop!
+   - Nagpur synthetic stations (`CS-12`, `CS-09`, `CS-19`, `CS-04`) and fleet roster live in
+     `frontend/src/data/nagpurFixtures.ts`, while Express `fallback_snapshot.json` only holds
+     6 Delhi/Noida POIs and `geocoder.js` offline gazetteer holds only 9 Delhi/Noida/Gurugram stops.
+   - `Continuity` travel times, energy legs, and pricing (`₹10/kWh`, `₹1.50/min`, `₹40`, `₹300`)
+     run solely client-side in `frontend/src/features/continuity/engine.ts`.
+
+3. APIs Returning Incomplete or Broken External Results
+   - ORS Route URL Mismatch (`team-worktrees/backend` vs `backend-latest`):
+     `team-worktrees/backend` uses retired `https://api.openrouteservice.org` -> returns HTTP 410,
+     forcing dashed `estimated_fallback` curves everywhere. `backend-latest` added
+     `normalizeOrsBaseUrl()` to `https://api.heigit.org/openrouteservice`, plus needs fallback retry
+     if `alternative_routes` triggers HTTP 400 on short corridors.
+   - Unreconciled Local Backend Integration Edits:
+     Our `team-worktrees/backend` integration changes (`energyAdapter.js` -> `:8003`,
+     `station_catalog` in `/routes/reliability` & `/routes/plan-with-charging` & `routeCharging.js`,
+     `feasibility.js` conservative check) are uncommitted locally on top of `3b3573e`, NOT yet
+     merged onto teammates' latest `origin/feature/backend-updates` (`a20b90b`).
+   - Open Charge Map Sparse Nagpur Directory:
+     Live Nagpur `GET /chargers?lat=21.112&lon=79.055&radius_km=50` returns only 2 POIs inside
+     city limits (`ocm-92771` 0 kW CHAdeMO, `ocm-512863` 60 kW DC).
+
+4. Disconnected ML & Battery Worktrees (`ml-battery` & `opti-battery`)
+   - Active `:8003` (`battery-intelligence`) runs `Roewe E50` Linear Regression (`MAE 0.857`,
+     `R² 0.817`, `91.54%` coverage on `6–92 km`), AND returns 0 passenger vehicles cleanly only
+     because of an uncommitted `ev_trips.csv` guard in `src/telemetry.py`.
+   - Meanwhile `opti-battery/ml/advanced_ev_intelligence/` has a validated Hybrid Physics+Residual
+     XGBoost + Conformal CQR + BatteryLife aging suite (`R² 0.9718` combined, `96–98%` CQR
+     coverage on passenger EVs, `55.88%` under-coverage warning on heavy eHGV), completely
+     disconnected from `:8003` and using incompatible JSON field names (`avg_speed_kmh` instead
+     of `duration_min` + `vehicle_type`) and missing `httpx` in the default Python env.
+
+5. Security & Hygiene Finding
+   - `team-worktrees/backend-latest/.env.example` contains a real `ORS_API_KEY` literal tracked
+     in Git history! Must be scrubbed to an empty placeholder before any teammate commits.
+
+================================================================================
+PART B: VERIFIED EXISTING CONTRACTS (DO NOT BREAK)
+================================================================================
+Frontend Adapter File -> Backend Service Route:
+- `frontend/src/api/battery.ts`:
+  * `GET  :8003/health`
+  * `GET  :8003/model/info`
+  * `POST :8003/energy/predict`       { vehicle_type, distance_km, duration_min, historical_trips? }
+  * `POST :8003/battery/analyze`      { vehicle_type, battery_capacity_kwh, soc, soh, distance_km, duration_min, reserve_soc, historical_trips? }
+  * `POST :8003/commercial/:id/analyze`
+- `frontend/src/api/telemetry.ts`:
+  * `GET  :8003/vehicles`, `/telemetry/:id`, `/vehicles/:id/summary`
+  * `GET  :8003/commercial/vehicles`, `/:id/battery`, `/:id/telemetry`, `/:id/energy-history`, `/:id/summary`, `/:id/charging`
+  * `POST :8003/monitor/telemetry`, `GET :8003/monitor/telemetry/:id/latest`, `WS :8003/monitor/replay/:id`
+- `frontend/src/api/charging.ts`:
+  * `GET  :8002/chargers`             { lat, lon, radius_km, bbox?, connectors?, min_power_kw?, operational_only?, require_live_availability?, limit? }
+  * `POST :8002/chargers/along-route` { route_id, geometry, corridor_km?, station_catalog?, vehicle, energy_required_kwh?, max_backups_per_primary?, include_road_detours? }
+  * `POST :8002/charging/schedule`    { jobs, station_catalog?, turnaround_buffer_min?, charger_efficiency?, allow_backup_reassignment? }
+  * `POST :8003/charging/estimate`, `POST :8003/monitor/charging/progress`
+- `frontend/src/api/routing.ts`:
+  * `POST :8002/routes/alternatives`, `/routes/matrix`, `/routes/detour`, `/routes/plan-with-charging`, `/routes/reliability`
+- `frontend/src/api/optimization.ts` & `resilience.ts`:
+  * `POST :8002/fleet/optimize`
+  * `POST :8002/resilience/simulate`
+  * `POST :8002/fleet/replan`
+
+================================================================================
+PART C: NEW & ENHANCED API CONTRACTS (MEMBERS 1–4)
+================================================================================
+
+--------------------------------------------------------------------------------
+SECTION 1 — MEMBER 1: ROUTE INTELLIGENCE (:8002)
+--------------------------------------------------------------------------------
+[1A] POST /routes/handoff-preview (NEW)
+Purpose: Return road distances, durations, and GeoJSON geometries for two-driver
+         parcel relay legs across Nagpur (sender->hub->depot & receiver->hub->dest->own->depot).
+Frontend Consumer: Future hydration inside `frontend/src/api/routing.ts` + Continuity Map view.
+
+Request JSON:
+{
+  "sender_origin": { "lat": 21.0842, "lon": 79.0748, "address": "Manish Nagar, Nagpur" },
+  "receiver_origin": { "lat": 21.1498, "lon": 79.0882, "address": "Apex Central Depot, Nagpur" },
+  "transfer_hub": { "lat": 21.0706, "lon": 79.0655, "address": "Wardha Corridor Hub, Nagpur" },
+  "urgent_destination": { "lat": 21.0385, "lon": 79.0370, "address": "MIHAN Logistics Park, Nagpur" },
+  "receiver_secondary_destination": { "lat": 21.1018, "lon": 78.9830, "address": "Hingna MIDC, Nagpur" },
+  "depot": { "lat": 21.1498, "lon": 79.0882, "address": "Apex Central Depot, Nagpur" },
+  "profile": "driving-car"
+}
+
+Response JSON (200 OK):
+{
+  "data_source": "openrouteservice",
+  "sender_legs": [
+    { "from": "sender_origin", "to": "transfer_hub", "distance_km": 2.4, "duration_min": 6.0, "geometry": { "type": "LineString", "coordinates": [[79.0748, 21.0842], [79.0655, 21.0706]] } },
+    { "from": "transfer_hub", "to": "depot", "distance_km": 9.1, "duration_min": 18.2, "geometry": { "type": "LineString", "coordinates": [...] } }
+  ],
+  "receiver_legs": [
+    { "from": "receiver_origin", "to": "transfer_hub", "distance_km": 9.1, "duration_min": 17.5, "geometry": { ... } },
+    { "from": "transfer_hub", "to": "urgent_destination", "distance_km": 5.2, "duration_min": 12.1, "geometry": { ... } },
+    { "from": "urgent_destination", "to": "receiver_secondary_destination", "distance_km": 8.4, "duration_min": 18.0, "geometry": { ... } },
+    { "from": "receiver_secondary_destination", "to": "depot", "distance_km": 11.2, "duration_min": 21.0, "geometry": { ... } }
+  ],
+  "warnings": []
+}
+
+Validation & Errors:
+- Missing/invalid origin or hub coords & unresolvable address -> 400 (`GeocoderError`).
+- Unsupported `profile` -> 422 `{ "detail": "Invalid routing profile" }`.
+Acceptance Test: `curl -X POST http://127.0.0.1:8002/routes/handoff-preview` returns valid
+`LineString` `[lon, lat]` arrays and `data_source` (`"openrouteservice"` or `"estimated_fallback"`).
+
+[1B] Enhancement to POST /routes/alternatives (NON-BREAKING)
+Add `legs: [{ from_index, to_index, distance_km, duration_min }]` inside each `routes[]` item.
+
+--------------------------------------------------------------------------------
+SECTION 2 — MEMBER 2: CHARGING INTELLIGENCE & INCIDENTS (:8002)
+--------------------------------------------------------------------------------
+[2A] POST /chargers/incidents (NEW — P0)
+Frontend Caller: `DriverDashboardPage.tsx` -> Station Inspection Sheet (after QR scan)
+                 and future helper in `frontend/src/api/charging.ts`.
+
+Request JSON:
+{
+  "station_id": "CS-12",
+  "station_name": "CS-12 · Manish Nagar",
+  "driver_id": "EV-07",
+  "driver_name": "Sanket Patil",
+  "event_type": "failed",
+  "queue_delay_min": null,
+  "source_method": "qr_upload",
+  "scenario_id": "nagpur-cs12-continuity",
+  "note": "Gate locked in demo",
+  "ttl_minutes": 30
+}
+
+Response JSON (201 Created):
+{
+  "event_id": "inc-CS-12-1",
+  "station_id": "CS-12",
+  "station_name": "CS-12 · Manish Nagar",
+  "driver_id": "EV-07",
+  "driver_name": "Sanket Patil",
+  "event_type": "failed",
+  "queue_delay_min": null,
+  "source_method": "qr_upload",
+  "scenario_id": "nagpur-cs12-continuity",
+  "note": "Gate locked in demo",
+  "observed_at": "2026-12-20T01:55:00.000Z",
+  "expires_at": "2026-12-20T02:25:00.000Z",
+  "deduplicated_previous": false,
+  "status": "active",
+  "provenance_note": "Driver-reported status only; never upgrades OCM listing to live OCPI availability."
+}
+
+Validation & Errors:
+- `station_id`, `driver_id` non-empty; `event_type` in `["working", "failed", "queue_delay"]`.
+- `source_method` in `["qr_camera", "qr_upload", "manual_id", "button"]`.
+- If `event_type === "queue_delay"`, require integer `queue_delay_min` in `[1, 180]`; else `422`.
+- Invalid field -> `422 { "detail": "..." }`.
+
+[2B] GET /chargers/incidents (NEW — P0)
+Response JSON (200 OK):
+{
+  "total_active": 1,
+  "active_failed_station_ids": ["CS-12"],
+  "incidents": [ { "event_id": "inc-CS-12-1", "...": "..." } ]
+}
+
+[2C] POST /chargers/incidents/:eventId/resolve & POST /chargers/incidents/reset (NEW — P0)
+- `:eventId` missing -> `404 { "detail": "Incident not found" }`.
+- Returns resolved incident or clean reset count `{ "status": "reset", "cleared_count": 1 }`.
+
+[2D] GET /chargers Enhancement (NON-BREAKING)
+Each charger in `chargers[]` preserves existing schema (`operational_status`,
+`live_availability_status: "unknown"`, `availability_source`) and overlays:
+  "driver_reported_status": "unavailable" | "queue_delay" | "working" | null,
+  "driver_reported_at": "2026-12-20T01:55:00.000Z" | null,
+  "driver_reported_queue_min": number | null,
+  "driver_report_expires_at": "2026-12-20T02:25:00.000Z" | null
+
+--------------------------------------------------------------------------------
+SECTION 3 — MEMBER 3: ML & BATTERY INTELLIGENCE (:8003)
+--------------------------------------------------------------------------------
+[3A] POST /energy/predict (ENHANCE NON-BREAKING)
+Preserve exact Request `{ vehicle_type, distance_km, duration_min, historical_trips? }`
++ optional `{ payload_kg?, ambient_temp_c?, curb_mass_kg?, battery_capacity_kwh?, vehicle_class?, model_preference? }`.
+Preserve ALL existing response fields (`model`, `prediction_source`, `vehicle_type`, `distance_km`,
+`duration_min`, `predicted_energy_kwh`, `energy_margin_kwh`, `conservative_energy_kwh`,
+`consumption_kwh_per_100km`, `historical_trips_used`, `within_training_range`, `warnings`)
+and add optional metadata:
+  "provenance_label": "Passenger EV Proxy (Roewe E50 LR)" | "Hybrid Physics+Residual CQR" | "Vehicle History",
+  "model_suitability": {
+    "vehicle_class_matched": false,
+    "reason": "Passenger EV training cohort; use conservative margin or physics prior for LCV cargo.",
+    "requires_conservative_fallback": true
+  }
+
+[3B] POST /battery/relay-check (NEW — P0)
+Purpose: Validate sender (`EV-07`) and receiver (`EV-12`) SOC feasibility across
+         every multi-leg segment of Charge vs Hub Relay options.
+Consumers: Express Continuity Service (`Member 4`) & React Fleet Diagnostics.
+
+Request JSON:
+{
+  "battery_capacity_kwh": 21.6,
+  "reserve_soc_pct": 10.0,
+  "energy_factor": 1.0,
+  "sender_start_soc_pct": 31.0,
+  "receiver_start_soc_pct": 70.0,
+  "sender_legs_kwh": [0.9, 1.4],
+  "receiver_legs_kwh": [1.0, 2.8, 1.5, 1.3]
+}
+
+Response JSON (200 OK):
+{
+  "sender_feasible": true,
+  "receiver_feasible": true,
+  "both_feasible": true,
+  "sender_soc_trace_pct": [31.0, 26.8, 20.4],
+  "receiver_soc_trace_pct": [70.0, 65.4, 52.4, 45.5, 39.4],
+  "sender_return_soc_pct": 20.4,
+  "receiver_return_soc_pct": 39.4,
+  "failures": [],
+  "provenance_label": "Scenario Physics Validation"
+}
+
+Validation & Errors:
+- Invalid capacity/SOC/negative leg kWh -> 422 FastAPI Pydantic error.
+
+--------------------------------------------------------------------------------
+SECTION 4 — MEMBER 4: FLEET OPTIMIZATION & CONTINUITY (:8002 — HIGHEST P0)
+--------------------------------------------------------------------------------
+[4A] GET /continuity/state (NEW — P0)
+Frontend Caller: New polling hook / fetcher synced into `AppStateContext.tsx`.
+
+Response JSON (200 OK):
+{
+  "revision": 2,
+  "scenario": { "queue": 25, "soc": 70, "weight": 80, "energyFactor": 1 },
+  "assumptions": {
+    "energyRateInrPerKwh": 10,
+    "chargerEfficiency": 0.9,
+    "driverRateInrPerMin": 1.5,
+    "transferHandlingInr": 40,
+    "latePenaltyInr": 300
+  },
+  "evaluation": {
+    "valid": true,
+    "recommendation": "relay",
+    "plans": [ { "id": "charge", "...": "..." }, { "id": "relay", "...": "..." } ],
+    "meet": 18,
+    "handoffEnd": 23,
+    "needed": 1.056,
+    "chargingMinutes": 10,
+    "backupStart": 47,
+    "directSafe": false,
+    "candidateC": "Rejected: payload limit",
+    "due": [55, 75]
+  },
+  "approved_plan": "relay",
+  "approved_at_ist": "14:12",
+  "custody_state": "released",
+  "custody_events": [
+    {
+      "event_id": "cust-1",
+      "action": "release",
+      "driver_id": "EV-07",
+      "parcel_code": "EVORA:ORDER-1024",
+      "source_method": "qr_upload",
+      "plan_revision": 1,
+      "timestamp_ist": "14:18",
+      "previous_state": "approved",
+      "next_state": "released"
+    }
+  ],
+  "manifest_assignments": {
+    "EV-07": { "orders": ["#1024"], "status": "Pending EV-12 receiver scan" },
+    "EV-12": { "orders": ["#1025-B"], "status": "Awaiting hub arrival" }
+  },
+  "active_incidents": [],
+  "sync_scope_note": "Local Express persistent scenario state (demo role switcher; not authenticated RBAC)."
+}
+
+[4B] POST /continuity/evaluate (NEW — P0)
+Request JSON:
+{
+  "queue": 25,
+  "soc": 70,
+  "weight": 80,
+  "energyFactor": 1.0
+}
+Response JSON (200 OK): `{ "valid": true, "plans": [...], "recommendation": "relay", ... }`
+Errors: Out-of-bounds slider value -> HTTP `422 { "detail": "Parameters out of scenario range" }`.
+
+[4C] POST /continuity/approve (NEW — P0)
+Request JSON:
+{
+  "plan": "relay",
+  "scenario": { "queue": 25, "soc": 70, "weight": 80, "energyFactor": 1.0 }
+}
+Response JSON (200 OK): Returns full updated `GET /continuity/state` snapshot (`revision` incremented).
+Errors:
+- Plan already approved (`approved_plan !== null`) -> HTTP `409 { "detail": "Plan already approved; reset scenario first." }`.
+- Candidate plan is infeasible or misses SLA deadlines (`soc=20`, `weight=350`, or `plan !== recommendation` when late) ->
+  HTTP `422 { "detail": "Selected recovery plan is infeasible or misses delivery deadlines." }`.
+
+[4D] POST /continuity/custody/scan (NEW — P0)
+Frontend Caller: `DriverDashboardPage.tsx` -> `2. Parcel Custody QR` -> `recordCustodyScan`
+Request JSON:
+{
+  "action": "accept",
+  "driver_id": "EV-12",
+  "parcel_code": "EVORA:ORDER-1024",
+  "expected_revision": 1,
+  "stationary_confirmed": true,
+  "source_method": "qr_upload"
+}
+Response JSON (200 OK): Returns full updated `GET /continuity/state` snapshot!
+When `nextState === "transferred"`, `manifest_assignments` atomically becomes:
+  `"EV-07": { "orders": [], "status": "Return to Nagpur Depot (cargo transferred)" }`,
+  `"EV-12": { "orders": ["#1024", "#1025-B"], "status": "Delivering #1024 to MIHAN by 14:43 IST" }`.
+
+Errors (MUST enforce cleanly):
+- `422`: `stationary_confirmed !== true` OR `parcel_code !== "EVORA:ORDER-1024"`
+- `409`: `approved_plan !== "relay"` OR `expected_revision !== state.revision` OR
+       wrong driver (`action === "release"` from non-`EV-07` / `action === "accept"` from non-`EV-12`) OR
+       `accept` before `release` OR duplicate scan (`released`/`transferred`).
+
+[4E] POST /continuity/reset (NEW — P0)
+Response JSON (200 OK): Baseline `draft` snapshot (`revision: 0`, cleared incidents & custody logs).
+
+================================================================================
+PART D: FRONTEND INTEGRATION HANDOFF NOTES (ZERO BREAKAGE)
+================================================================================
+Once Members 1–4 verify their branches on localhost:
+1. Keep all existing response property names intact so React `frontend/src/api/*.ts`
+   continues working with zero churn during freeze window (`04:00–05:00 IST`).
+2. Frontend can add an optional thin client `frontend/src/api/continuity.ts` polling
+   `GET /api/ops/continuity/state` + posting `/chargers/incidents`, `/continuity/approve`,
+   and `/continuity/custody/scan` cleanly, falling back explicitly to local React reducers
+   only if `:8002` returns network errors.
+================================================================================

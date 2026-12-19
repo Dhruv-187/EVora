@@ -175,15 +175,22 @@ export function AnalyticsPage() {
                 }))}
               >
                 <CartesianGrid strokeDasharray="3 3" stroke="#e3e8ed" />
-                <XAxis dataKey="vehicle" tick={{ fontSize: 11 }} />
+                <XAxis dataKey="vehicle" interval={0} tick={{ fontSize: 11 }} />
                 <YAxis tick={{ fontSize: 11 }} unit=" kWh" />
                 <Tooltip />
-                <Bar dataKey="predicted" name="Expected Energy (kWh)" fill="#087f7b" radius={[4, 4, 0, 0]} />
+                <Bar
+                  dataKey="predicted"
+                  name="Expected Energy (kWh)"
+                  fill="#08776d"
+                  radius={[4, 4, 0, 0]}
+                  isAnimationActive={false}
+                />
                 <Bar
                   dataKey="conservative"
                   name="Conservative Margin Energy (kWh)"
-                  fill="#0ea5a0"
+                  fill="#45c5b4"
                   radius={[4, 4, 0, 0]}
+                  isAnimationActive={false}
                 />
               </BarChart>
             </ResponsiveContainer>

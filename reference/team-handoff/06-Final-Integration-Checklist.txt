@@ -1,0 +1,127 @@
+================================================================================
+EVORA — FINAL BACKEND & ML INTEGRATION CHECKLIST (DEADLINE: 05:00 AM IST)
+================================================================================
+Absolute Cutoff Schedule:
+- 01:55 – 02:20 IST : Step 1 Reconcile Express integration branch + scrub secrets
+- 02:20 – 03:20 IST : Step 2 Parallel teammate implementation on individual branches
+- 03:20 – 03:55 IST : Step 3 Integration merge onto staging backend branch + tests
+- 04:00 AM IST      : HARD FEATURE FREEZE
+- 04:00 – 04:40 IST : Step 4 Cross-device + Frontend/Backend/ML E2E verification
+- 04:40 – 05:00 IST : Step 5 Two timed 3-min hackathon rehearsals + fallback verify
+
+================================================================================
+1. DEPENDENCY ORDER & BRANCH RECONCILIATION (DO THIS FIRST!)
+================================================================================
+CRITICAL FIRST STEP FOR BACKEND LEAD / MEMBER 4 (10 min max):
+Currently `team-worktrees/backend/` has 11 uncommitted local integration fixes on
+commit `3b3573e`, whereas `origin/feature/backend-updates` (`team-worktrees/backend-latest`
+at `a20b90b`) updated `ORS_BASE_URL` to `https://api.heigit.org/openrouteservice`
+(plus accidentally committed a real key string in `.env.example`).
+
+1. On a clean integration branch (`feature/backend-integration-0400` from
+   `origin/feature/backend-updates`):
+   - Scrub `.env.example` `ORS_API_KEY=` back to blank placeholder (`NO SECRETS IN GIT`).
+   - Port over the uncommitted integration fixes from `team-worktrees/backend`:
+     * `energyAdapter.js` -> `:8003` FastAPI + provenance
+     * `station_catalog` overrides across `administrator/router.js`, `driver/router.js`,
+       `driver/services/routeCharging.js`, `resilience.js`
+     * `feasibility.js` & `reliability.js` bounds
+2. Once pushed, Members 1, 2, and 4 fork their work cleanly:
+   - Member 1 -> `feature/route-intelligence-final`
+   - Member 2 -> `feature/charging-intelligence-final`
+   - Member 4 -> `feature/continuity-engine-backend`
+   - Member 3 -> `feature/ml-hybrid-integration` (off `origin/feature/battery-intelligence`)
+
+Explicit Cross-Member Dependencies:
+- Member 4 `POST /continuity/evaluate` relies ONLY on its own deterministic math (`P0`),
+  optionally calling Member 3 `POST :8003/battery/relay-check` (`P1`) and Member 1
+  `POST /routes/handoff-preview` (`P1`) with graceful timeout fallbacks.
+- Member 4 `GET /continuity/state` & `/resilience/simulate` read `getActiveIncidents()` /
+  `getActiveFailedStationIds()` from Member 2 `src/shared/services/incidentStore.js`!
+- Frontend reads Express `:8002` & FastAPI `:8003` through Vite proxy (`/api/ops`, `/api/ml`)
+  already configured in `frontend/vite.config.ts`.
+
+================================================================================
+2. PRE-FREEZE TEAMMATE ACCEPTANCE GATES (MUST PASS BY 03:55 AM)
+================================================================================
+[ ] Member 1 Gate:
+    - `npm test` passes cleanly.
+    - Live test `POST /routes/alternatives` Sitabuldi -> MIHAN returns real road geometry
+      (`data_source: "openrouteservice"`, no `HTTP 410`).
+    - Fallback test without `ORS_API_KEY` returns `data_source: "estimated_fallback"` +
+      Nagpur offline addresses (`Sitabuldi`, `MIHAN`, `Manish Nagar`, `Wardha Road`) resolve.
+
+[ ] Member 2 Gate:
+    - `POST /chargers/incidents` creates `CS-12` failed incident (HTTP 201), deduplicates
+      repeat `(CS-12, EV-07)`, rejects invalid wait minutes (HTTP 422), sets 30-min expiry.
+    - `GET /chargers?lat=21.112&lon=79.055&radius_km=50` returns expanded Nagpur stations
+      with `driver_reported_status: "unavailable"` AND `live_availability_status: "unknown"`.
+    - `working` scan NEVER upgrades `availability_source` to `"ocpi_live"`.
+    - Delhi charger unit tests in `tests/api.test.js` STILL pass.
+
+[ ] Member 3 Gate:
+    - `:8003` starts cleanly WITHOUT `datasets/raw/ev_trips.csv` (`GET /vehicles` returns `0`).
+    - `POST /energy/predict` for `"Roewe E50"` (24 km, 33 min) preserves exact validated
+      `predicted_energy_kwh`, `conservative_energy_kwh`, `within_training_range: true`.
+    - `POST /energy/predict` for `"Tata Ace EV"` (no trips) flags `model_suitability`
+      warning honestly rather than pretending LCV calibration.
+    - `POST /battery/relay-check` passes default `EV-07 (31%) + EV-12 (70%)` relay and fails
+      `EV-12 (20%)` with explicit reserve violation.
+
+[ ] Member 4 Gate (HIGHEST PRIORITY):
+    - `POST /continuity/evaluate` default `{queue:25, soc:70, weight:80}` matches frontend
+      to the paisa (`charge ₹568.39`, `relay ₹258.89`, delta `₹309.50`, `recommendation: "relay"`).
+    - `queue=0` returns `recommendation: "charge"` (ETA `14:54`).
+    - `soc=20` or `weight=350` returns `recommendation: null` and `POST /continuity/approve` -> `422`.
+    - Full two-step QR custody lifecycle (`approve -> release (EV-07) -> accept (EV-12)`):
+      * Ownership stays `"EV-07"` after `approve` AND after `release`.
+      * Duplicate `release`, `accept` before `release`, wrong driver, wrong code, unparked (`stationary_confirmed: false`),
+        and stale `expected_revision` ALL fail with HTTP `409`/`422`.
+      * `EV-12` accept moves `#1024` atomically onto `EV-12` once and removes from `EV-07`.
+    - Cross-device smoke check: `POST /continuity/custody/scan` from Phone / curl updates
+      `GET /continuity/state` on Laptop within 1 poll cycle.
+
+================================================================================
+3. GIT HYGIENE & SECRET AUDIT BEFORE ANY MERGE
+================================================================================
+Run before pushing each branch and before integrating into team integration branch:
+[ ] git diff --cached -- .env .env.example     -> Confirm ZERO API keys staged!
+[ ] Verify `.env` and `src/shared/data/*incidents*.json` / `continuity-state.json`
+    are listed in `.gitignore`.
+[ ] Verify no direct commits to `main`.
+[ ] Run `npm test` (Express :8002), pytest/unittest (FastAPI :8003), and
+    `cd frontend && npm run build` + `node --test ...` after final merge!
+
+================================================================================
+4. STARTUP COMMANDS & VERIFICATION SMOKE SCRIPT (04:00 – 04:40 IST)
+================================================================================
+1. Start FastAPI (:8003):
+   cd team-worktrees/battery/battery-intelligence
+   python -m uvicorn api.main:app --host 127.0.0.1 --port 8003
+2. Start Express (:8002):
+   cd team-worktrees/backend-latest   # (after integration branch checked out)
+   node src/server.js
+3. Start React Frontend (:5173):
+   cd frontend
+   npm run dev -- --port 5173 --host
+4. Run Smoke Checks:
+   - `Invoke-RestMethod http://127.0.0.1:8003/health` -> `status: healthy`
+   - `Invoke-RestMethod http://127.0.0.1:8002/health` -> `status: ok`
+   - `Invoke-RestMethod http://127.0.0.1:8002/continuity/state` -> `custody_state: draft`
+   - Confirm in browser (`http://localhost:5173`): Top bar shows `Ops Engine · Online` & `ML Engine · Online`.
+
+================================================================================
+5. LIVE JUDGING CONTINGENCY PLAN (IF INTERNET / API DROPS ON STAGE)
+================================================================================
+- OpenRouteService down / Wi-Fi dropped?
+  Fallback activates automatically (`data_source: "estimated_fallback"` + Nagpur
+  offline gazetteer + dashed route warning badge). Do NOT panic — point out fallback badge.
+- Open Charge Map slow?
+  Regional Nagpur snapshot in `fallback_snapshot.json` keeps Nagpur hubs intact.
+- Camera blocked on LAN HTTP mobile IP?
+  Keep downloaded `EVORA_CHARGER_CS-12.png` and `EVORA_ORDER-1024.png` Ready for
+  real `jsQR` **"Upload QR photo"** decode OR Manual ID fallback (plus same-machine
+  HTTPS/localhost camera works directly!).
+- Before going on stage:
+  Click **`Reset demo state`** so Command Center and Resilience Lab start clean (`draft`, `revision: 0`).
+================================================================================

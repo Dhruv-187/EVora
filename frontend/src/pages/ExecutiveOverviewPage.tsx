@@ -77,19 +77,19 @@ export function ExecutiveOverviewPage() {
 
   const energyChartData = [
     {
-      label: "Dispatch Batch (Expected)",
+      label: "Dispatch (Exp.)",
       kwh: batchExpectedEnergy,
       scope: `${batchAssigned} orders`,
     },
     {
-      label: "Dispatch Batch (Conservative)",
+      label: "Dispatch (Cons.)",
       kwh: batchConservativeEnergy,
       scope: `${batchAssigned} orders`,
     },
     ...(chosenContinuity
       ? [
           {
-            label: "Continuity Recovery (2 jobs)",
+            label: "Continuity Rec.",
             kwh: Number((chosenContinuity.energy / 0.9).toFixed(2)),
             scope: approvedPlan === "relay" ? "Hub transfer" : "Backup charge",
           },
@@ -202,7 +202,7 @@ export function ExecutiveOverviewPage() {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={energyChartData} margin={{ top: 10, right: 16, left: -12, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#526775" }} />
+                <XAxis dataKey="label" interval={0} tick={{ fontSize: 11, fill: "#526775" }} />
                 <YAxis tick={{ fontSize: 11, fill: "#526775" }} unit=" kWh" />
                 <Tooltip
                   formatter={(v: unknown) => [`${v} kWh`, "Energy"]}
@@ -212,7 +212,13 @@ export function ExecutiveOverviewPage() {
                     borderColor: "#d9e2e6",
                   }}
                 />
-                <Bar dataKey="kwh" fill="#08776d" radius={[6, 6, 0, 0]} maxBarSize={64} />
+                <Bar
+                  dataKey="kwh"
+                  fill="#08776d"
+                  radius={[6, 6, 0, 0]}
+                  maxBarSize={64}
+                  isAnimationActive={false}
+                />
               </BarChart>
             </ResponsiveContainer>
           </div>

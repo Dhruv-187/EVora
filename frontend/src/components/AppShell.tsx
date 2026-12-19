@@ -139,14 +139,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Mobile Sidebar Backdrop */}
       {mobileNavOpen && (
         <div
-          className="fixed inset-0 z-40 bg-slate-900/50 lg:hidden"
+          className="fixed inset-0 z-[90] bg-[#0f1f2b]/55 lg:hidden"
           onClick={() => setMobileNavOpen(false)}
         />
       )}
 
       {/* Left Navy Navigation Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex flex-col border-r border-[var(--navigation-border)] bg-[var(--surface-sidebar)] transition-all duration-150 lg:static ${
+        className={`fixed inset-y-0 left-0 z-[100] flex flex-col border-r border-[var(--navigation-border)] bg-[var(--surface-sidebar)] transition-all duration-150 lg:static lg:z-20 ${
           mobileNavOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         } ${sidebarCompact ? "w-[68px]" : "w-[240px]"}`}
       >
@@ -362,7 +362,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
 
           {/* Service Health Dots (operational connectivity status) */}
-          <div className="hidden items-center gap-2 md:flex">
+          <div className="hidden items-center gap-1.5 xl:flex">
             <span
               title={
                 opsOnline === true
@@ -371,7 +371,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   ? "Routing & Optimization Engine offline"
                   : "Checking Routing & Optimization Engine"
               }
-              className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-[11px] font-medium ${
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded border px-2 py-0.5 text-[11px] font-medium ${
                 opsOnline === true
                   ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                   : opsOnline === false
@@ -398,7 +398,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   ? "Battery & ML Prediction Engine offline"
                   : "Checking Battery & ML Prediction Engine"
               }
-              className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-[11px] font-medium ${
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded border px-2 py-0.5 text-[11px] font-medium ${
                 mlOnline === true
                   ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                   : mlOnline === false
@@ -444,6 +444,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => {
+                setMobileNavOpen(false);
                 setRoleMode("admin");
                 navigate("/executive");
               }}
@@ -458,6 +459,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => {
+                setMobileNavOpen(false);
                 setRoleMode("manager");
                 if (location.pathname === "/executive" || location.pathname === "/driver") {
                   navigate("/");
@@ -473,7 +475,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
             <button
               type="button"
-              onClick={() => setRoleMode("driver")}
+              onClick={() => {
+                setMobileNavOpen(false);
+                setRoleMode("driver");
+              }}
               className={`inline-flex items-center gap-1 rounded-[5px] px-2 py-1 text-[11px] font-semibold transition-colors ${
                 roleMode === "driver"
                   ? "bg-[var(--brand-action)] text-white"
@@ -605,7 +610,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Command Palette (Ctrl + K) */}
       {commandPaletteOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/40 pt-20"
+          className="fixed inset-0 z-[100] flex items-start justify-center bg-[#0f1f2b]/50 pt-20"
           onClick={() => setCommandPaletteOpen(false)}
         >
           <div
@@ -662,7 +667,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Data Source & Provenance Switcher Modal */}
       {activeModal === "data-source" && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0f1f2b]/55 p-4"
           onClick={() => setActiveModal(null)}
         >
           <div

@@ -1,0 +1,41 @@
+# Dependencies & Virtual Environments
+node_modules/
+.venv/
+venv/
+env/
+.venv-*/
+
+# Build Outputs & Caches
+dist/
+dist-ssr/
+.vite/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.log
+npm-debug.log*
+
+# Environment Secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Runtime Local Persistence / Databases
+backend/src/shared/data/continuity-state.json
+backend/src/shared/data/incidents.json
+battery-service/outputs/telemetry.db
+ml-hybrid-suite/outputs/artifacts_runtime.db
+
+# Unnecessary Large Raw Telemetry Archives (re-downloadable if training)
+ml-hybrid-suite/ml/advanced_ev_intelligence/data/raw/
+ml-hybrid-suite/data/raw/eved/eVED_*_week.csv
+*.part
+
+# OS / IDE Artifacts
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
