@@ -1,0 +1,3 @@
+truck_id,vehicle_type,make,model,gross_combination_weight_t,battery_nominal_kwh,battery_est_kwh_per_100pct_soc,depot,duty,energy_counters
+A,"tractor unit (articulated, 4x2)",Renault Trucks,E-Tech T,42.0,540.0,352.0,"Duxford, Cambridgeshire","42-tonne artic on day work out of Duxford: collection and delivery, some of it pallet network work",reliable for the whole window
+B,rigid,Renault Trucks,D Wide Z.E.,,,210.0,"Duxford, Cambridgeshire","Multi-drop collection and delivery out of Duxford, some of it pallet network work","Frozen until a telematics reset on 2 Dec 2026, then a catch-up jump; reliable from 3 Dec 2026. Earlier energy is not available from the truck; see charger_sessions."
