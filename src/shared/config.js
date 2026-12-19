@@ -19,6 +19,14 @@ function toNum(val, fallback) {
   return Number.isFinite(n) ? n : fallback;
 }
 
+function normalizeOrsBaseUrl(rawUrl) {
+  const cleaned = (rawUrl || "https://api.heigit.org/openrouteservice").trim().replace(/\/+$/, "");
+  if (cleaned === "https://api.openrouteservice.org") {
+    return "https://api.heigit.org/openrouteservice";
+  }
+  return cleaned;
+}
+
 export const settings = {
   appName: "VoltRoute API",
   appVersion: "1.0.0",
@@ -38,7 +46,7 @@ export const settings = {
   ocpiTimeoutMs: toNum(process.env.OCPI_TIMEOUT_SEC, 10) * 1000,
 
   orsApiKey: (process.env.ORS_API_KEY || "").trim(),
-  orsBaseUrl: (process.env.ORS_BASE_URL || "https://api.openrouteservice.org").trim(),
+  orsBaseUrl: normalizeOrsBaseUrl(process.env.ORS_BASE_URL),
   orsTimeoutMs: toNum(process.env.ORS_TIMEOUT_SEC, 15) * 1000,
   allowRouteFallback: toBool(process.env.ALLOW_ROUTE_FALLBACK, true),
 

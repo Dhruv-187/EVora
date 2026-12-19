@@ -101,6 +101,11 @@ class ORSClient {
     this.matCache = new Map();
   }
 
+  clearCache() {
+    this.dirCache.clear();
+    this.matCache.clear();
+  }
+
   roundCoords(coords) {
     return coords.map((c) => `${c[0].toFixed(4)},${c[1].toFixed(4)}`).join(";");
   }
