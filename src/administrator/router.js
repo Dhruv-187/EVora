@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { geocoder, GeocoderError } from "../../shared/services/geocoder.js";
-import { ocmClient } from "../../shared/services/ocmClient.js";
+import { geocoder, GeocoderError } from "../shared/services/geocoder.js";
+import { ocmClient } from "../shared/services/ocmClient.js";
 import { optimizeFleet } from "./services/fleetOptimizer.js";
 import { evaluateCandidateRoutes } from "./services/reliability.js";
 import { replanFleetAfterOutage, simulateOutage } from "./services/resilience.js";

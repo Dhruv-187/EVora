@@ -1,11 +1,11 @@
 import { Router } from "express";
-import { buildChargingSchedule } from "../../administrator/services/scheduler.js";
-import { geocoder, GeocoderError } from "../shared-bridge.js";
-import { filterCompatibleConnectors } from "../../shared/services/normalizer.js";
-import { ocmClient } from "../../shared/services/ocmClient.js";
-import { getLiveProvider } from "../../shared/services/ocpiAdapter.js";
-import { orsClient } from "../../shared/services/orsClient.js";
-import { computeTspStopOrder } from "../../shared/services/routeGraph.js";
+import { buildChargingSchedule } from "../administrator/services/scheduler.js";
+import { geocoder, GeocoderError } from "./shared-bridge.js";
+import { filterCompatibleConnectors } from "../shared/services/normalizer.js";
+import { ocmClient } from "../shared/services/ocmClient.js";
+import { getLiveProvider } from "../shared/services/ocpiAdapter.js";
+import { orsClient } from "../shared/services/orsClient.js";
+import { computeTspStopOrder } from "../shared/services/routeGraph.js";
 import { calculateChargerDetour } from "./services/detour.js";
 import { analyzeRouteChargers } from "./services/routeCharging.js";
 
