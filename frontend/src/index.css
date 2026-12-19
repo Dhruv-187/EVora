@@ -1,0 +1,42 @@
+@import "tailwindcss";
+@import "./styles/tokens.css";
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background-color: var(--surface-application);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Leaflet map container overrides for crisp light & control-room tiles */
+.leaflet-container {
+  font-family: "Inter", system-ui, sans-serif;
+  z-index: 1;
+}
+
+.evora-dark-map .leaflet-tile-pane {
+  filter: invert(92%) hue-rotate(180deg) brightness(92%) contrast(90%) saturate(75%);
+}
+
+.evora-light-map .leaflet-tile-pane {
+  filter: saturate(55%) brightness(102%) contrast(96%);
+}
+
+.custom-map-pin {
+  background: transparent;
+  border: none;
+}
