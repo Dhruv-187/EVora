@@ -35,6 +35,7 @@ export async function optimizeFleet(payload) {
     allow_preventive_charging = true,
     turnaround_buffer_min = 5,
     max_orders_per_vehicle = 1,
+    station_catalog = [],
   } = payload;
 
   const warnings = [];
@@ -73,6 +74,7 @@ export async function optimizeFleet(payload) {
         profile,
         maxAlternatives: max_alternatives,
         corridorKm: corridor_km,
+        stationCatalog: station_catalog,
       });
       energySource = src;
       warnings.push(...evWarns);
@@ -134,6 +136,9 @@ export async function optimizeFleet(payload) {
       energy_margin_kwh: ev.energy_margin_kwh ?? 0,
       prediction_source: ev.prediction_source ?? energySource,
       provenance_label: ev.provenance_label ?? "Scenario Assumption",
+      prediction_model: ev.prediction_model ?? null,
+      within_training_range: ev.within_training_range ?? true,
+      is_prediction_verified: ev.is_prediction_verified ?? true,
       predicted_arrival_soc_pct: ev.arrival_soc_without_charge_pct,
       needs_mandatory_charging: ev.needs_mandatory_charging,
       needs_preventive_charging: ev.needs_preventive_charging,
@@ -202,6 +207,9 @@ export async function optimizeFleet(payload) {
   let chargingSchedule = null;
   if (chargingJobs.length) {
     const lookup = ocmClient.getCachedStationsByIds([...new Set(neededStationIds)]);
+    for (const ch of station_catalog) {
+      if (ch?.id) lookup[ch.id] = ch;
+    }
     chargingSchedule = buildChargingSchedule(
       { jobs: chargingJobs, turnaround_buffer_min },
       lookup

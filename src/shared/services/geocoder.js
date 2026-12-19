@@ -10,6 +10,19 @@ const FALLBACK_GAZETTEER = {
   "noida sector 62": [77.3649, 28.6279, "Noida Sector 62, UP (fallback)"],
   "gurugram cyber hub": [77.0889, 28.495, "Cyber Hub, Gurugram (fallback)"],
   "new delhi railway station": [77.2197, 28.6429, "New Delhi Railway Station (fallback)"],
+  // Nagpur fleet hubs & charging corridors
+  "apex central depot": [79.0882, 21.1498, "Apex Central Depot, Nagpur"],
+  "nagpur central depot": [79.0882, 21.1498, "Nagpur Central Depot"],
+  "sitabuldi": [79.084, 21.1484, "Sitabuldi Hub, Nagpur"],
+  "mihan": [79.037, 21.0385, "MIHAN Logistics Park, Nagpur"],
+  "manish nagar": [79.0748, 21.0842, "Manish Nagar Square, Nagpur"],
+  "wardha road": [79.0655, 21.0706, "Wardha Road DC Plaza, Nagpur"],
+  "airport south": [79.0655, 21.0706, "Airport South / Wardha Rd, Nagpur"],
+  "hingna": [78.983, 21.1018, "Hingna MIDC, Nagpur"],
+  "sadar": [79.085, 21.198, "Koradi Sadar Logistics Hub, Nagpur"],
+  "kamptee": [79.18, 21.215, "Kamptee Logistics Hub, Nagpur"],
+  "besa": [79.1135, 21.0825, "Besa Cold Chain Depot, Nagpur"],
+  "civil lines": [79.0706, 21.1538, "Civil Lines Service Yard, Nagpur"],
 };
 
 export class GeocoderError extends Error {
@@ -59,10 +72,18 @@ class NominatimGeocoder {
       return { resolved: { ...cached.resolved, id: loc.id ?? null }, warnings: [] };
     }
 
+    if (settings.allowRouteFallback) {
+      const gazetteerHit = this.lookupGazetteer(rawAddr, loc.id ?? null);
+      if (gazetteerHit) {
+        return { resolved: gazetteerHit, warnings: [] };
+      }
+    }
+
     const url = new URL(`${settings.nominatimBaseUrl.replace(/\/$/, "")}/search`);
     url.searchParams.set("q", rawAddr);
     url.searchParams.set("format", "jsonv2");
     url.searchParams.set("limit", "1");
+    url.searchParams.set("countrycodes", "in");
 
     try {
       const controller = new AbortController();

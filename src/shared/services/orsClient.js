@@ -99,11 +99,13 @@ class ORSClient {
   constructor() {
     this.dirCache = new Map();
     this.matCache = new Map();
+    this.orsCooldownUntil = 0;
   }
 
   clearCache() {
     this.dirCache.clear();
     this.matCache.clear();
+    this.orsCooldownUntil = 0;
   }
 
   roundCoords(coords) {
@@ -123,11 +125,13 @@ class ORSClient {
     }
 
     const warnings = [];
-    if (!settings.orsApiKey) {
+    if (!settings.orsApiKey || Date.now() < this.orsCooldownUntil) {
       if (settings.allowRouteFallback) {
         const routes = buildFallbackRoutes(coords, profile, maxAlternatives);
         warnings.push(
-          "ORS_API_KEY is not configured; returning estimated_fallback routes using haversine distance with urban tortuosity factor (not live road routing)."
+          settings.orsApiKey
+            ? "OpenRouteService temporarily unavailable (cached cooldown); returning estimated_fallback routes."
+            : "ORS_API_KEY is not configured; returning estimated_fallback routes using haversine distance with urban tortuosity factor (not live road routing)."
         );
         this.dirCache.set(key, { ts: now, routes, dataSource: "estimated_fallback", warnings });
         return { routes: routes.map((r) => ({ ...r })), dataSource: "estimated_fallback", warnings };
@@ -146,30 +150,54 @@ class ORSClient {
     }
 
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), settings.orsTimeoutMs);
-      const resp = await fetch(url, {
-        method: "POST",
-        headers: {
-          Authorization: settings.orsApiKey,
-          "Content-Type": "application/json",
-          Accept: "application/geo+json,application/json",
-        },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      });
-      clearTimeout(timer);
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const doPost = async (reqBody) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), settings.orsTimeoutMs);
+        try {
+          return await fetch(url, {
+            method: "POST",
+            headers: {
+              Authorization: settings.orsApiKey,
+              "Content-Type": "application/json",
+              Accept: "application/geo+json,application/json",
+            },
+            body: JSON.stringify(reqBody),
+            signal: controller.signal,
+          });
+        } finally {
+          clearTimeout(timer);
+        }
+      };
+
+      let resp = await doPost(body);
+      // If alternative_routes fails on short/constraint urban segments with HTTP 400, retry single route
+      if (!resp.ok && resp.status === 400 && body.alternative_routes) {
+        resp = await doPost({ coordinates: coords });
+      }
+      if (!resp.ok) {
+        const err = new Error(`HTTP ${resp.status}`);
+        err.httpStatus = resp.status;
+        throw err;
+      }
       const data = await resp.json();
 
       const routes = (data.features || []).map((feat, idx) => {
         const summary = feat?.properties?.summary || {};
+        const legs = Array.isArray(feat?.properties?.segments)
+          ? feat.properties.segments.map((seg, segIdx) => ({
+              from_index: segIdx,
+              to_index: segIdx + 1,
+              distance_km: Number((Number(seg?.distance || 0) / 1000).toFixed(2)),
+              duration_min: Number((Number(seg?.duration || 0) / 60).toFixed(1)),
+            }))
+          : undefined;
         return {
           route_id: `route-${idx + 1}`,
           rank: idx + 1,
           distance_km: Number((Number(summary.distance || 0) / 1000).toFixed(2)),
           duration_min: Number((Number(summary.duration || 0) / 60).toFixed(1)),
           waypoint_order: coords.length > 2 ? coords.slice(1, -1).map((_, i) => i) : [],
+          legs,
           geometry: {
             type: "LineString",
             coordinates: feat?.geometry?.coordinates || coords,
@@ -188,12 +216,16 @@ class ORSClient {
       this.dirCache.set(key, { ts: now, routes, dataSource: "openrouteservice", warnings });
       return { routes, dataSource: "openrouteservice", warnings };
     } catch (err) {
+      if (!err.httpStatus || err.httpStatus >= 500 || [401, 403, 410, 429].includes(err.httpStatus)) {
+        this.orsCooldownUntil = Date.now() + 300000;
+      }
       if (settings.allowRouteFallback) {
         const routes = buildFallbackRoutes(coords, profile, maxAlternatives);
         warnings.push(
           `OpenRouteService directions request failed (${err.message}); returning estimated_fallback routes.`
         );
-        return { routes, dataSource: "estimated_fallback", warnings };
+        this.dirCache.set(key, { ts: now, routes, dataSource: "estimated_fallback", warnings });
+        return { routes: routes.map((r) => ({ ...r })), dataSource: "estimated_fallback", warnings };
       }
       throw err;
     }
@@ -212,8 +244,8 @@ class ORSClient {
       };
     }
 
-    const warnings = [];
-    if (!settings.orsApiKey) {
+    const warningsMatrix = [];
+    if (!settings.orsApiKey || Date.now() < this.orsCooldownUntil) {
       if (settings.allowRouteFallback) {
         const { distanceMatrixKm, durationMatrixMin } = buildFallbackMatrix(
           coords,
@@ -221,21 +253,23 @@ class ORSClient {
           sources,
           destinations
         );
-        warnings.push(
-          "ORS_API_KEY is not configured; returning estimated_fallback distance/duration matrix."
+        warningsMatrix.push(
+          settings.orsApiKey
+            ? "OpenRouteService temporarily unavailable (cached cooldown); returning estimated_fallback distance/duration matrix."
+            : "ORS_API_KEY is not configured; returning estimated_fallback distance/duration matrix."
         );
         this.matCache.set(key, {
           ts: now,
           distanceMatrixKm,
           durationMatrixMin,
           dataSource: "estimated_fallback",
-          warnings,
+          warnings: warningsMatrix,
         });
         return {
           distanceMatrixKm,
           durationMatrixMin,
           dataSource: "estimated_fallback",
-          warnings,
+          warnings: warningsMatrix,
         };
       }
       throw new Error("ORS_API_KEY is required when ALLOW_ROUTE_FALLBACK=false.");
@@ -256,7 +290,11 @@ class ORSClient {
         signal: controller.signal,
       });
       clearTimeout(timer);
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      if (!resp.ok) {
+        const err = new Error(`HTTP ${resp.status}`);
+        err.httpStatus = resp.status;
+        throw err;
+      }
       const data = await resp.json();
 
       const distanceMatrixKm = (data.distances || []).map((row) =>
@@ -279,6 +317,9 @@ class ORSClient {
         warnings,
       };
     } catch (err) {
+      if (!err.httpStatus || err.httpStatus >= 500 || [401, 403, 410, 429].includes(err.httpStatus)) {
+        this.orsCooldownUntil = Date.now() + 300000;
+      }
       if (settings.allowRouteFallback) {
         const { distanceMatrixKm, durationMatrixMin } = buildFallbackMatrix(
           coords,
@@ -286,14 +327,21 @@ class ORSClient {
           sources,
           destinations
         );
-        warnings.push(
-          `OpenRouteService matrix request failed (${err.message}); returning estimated_fallback matrix.`
-        );
+        const failWarnings = [
+          `OpenRouteService matrix request failed (${err.message}); returning estimated_fallback matrix.`,
+        ];
+        this.matCache.set(key, {
+          ts: now,
+          distanceMatrixKm,
+          durationMatrixMin,
+          dataSource: "estimated_fallback",
+          warnings: failWarnings,
+        });
         return {
           distanceMatrixKm,
           durationMatrixMin,
           dataSource: "estimated_fallback",
-          warnings,
+          warnings: failWarnings,
         };
       }
       throw err;

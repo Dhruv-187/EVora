@@ -190,6 +190,16 @@ test("fallback routes, matrix TSP order, energy fallback, and feasibility", () =
   const prev = evaluateBatteryFeasibility({ vehicle: v, energyKwh: 9, hasReachableCharger: true });
   assert.equal(prev.needsPreventiveCharging, true);
   assert.equal(prev.needsMandatoryCharging, false);
+
+  const unverified = evaluateBatteryFeasibility({
+    vehicle: v,
+    energyKwh: 5,
+    conservativeEnergyKwh: 7,
+    withinTrainingRange: false,
+    hasReachableCharger: true,
+  });
+  assert.equal(unverified.isBatteryFeasible, false);
+  assert.equal(unverified.predictionVerified, false);
 });
 
 test("energyAdapter queries EVora conformal ML and falls back safely when offline", async () => {
@@ -233,7 +243,6 @@ test("energyAdapter queries EVora conformal ML and falls back safely when offlin
     await new Promise((resolve) => mockServer.close(resolve));
   }
 
-  // Now verify safe fallback when ML server is closed/unreachable
   const offlineEst = getEnergyEstimator({ mlServiceUrl: mlUrl, mlEnabled: true, mlAdvancedMode: true });
   const fbOut = await offlineEst.estimateKwhAsync({
     vehicle: { vehicle_id: "EV-1", battery_capacity_kwh: 60, max_payload_kg: 1000, consumption_kwh_per_km: 0.22 },

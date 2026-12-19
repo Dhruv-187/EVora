@@ -1,17 +1,44 @@
-"""FastAPI router preserving legacy EVora contracts and serving Advanced Hybrid EV Intelligence."""
+"""FastAPI router preserving legacy EVora contracts, frontend dual contracts, and Hybrid ML."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, FastAPI
+from typing import Union
+
+from fastapi import APIRouter, FastAPI, Query, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 
+from ml.advanced_ev_intelligence.api.compat_telemetry import (
+    analyze_commercial_truck,
+    analyze_frontend_battery,
+    estimate_charging_duration,
+    estimate_charging_progress,
+    get_commercial_battery,
+    get_commercial_charging,
+    get_commercial_energy_history,
+    get_commercial_summary,
+    get_commercial_telemetry,
+    get_latest_gateway_telemetry,
+    get_model_info_payload,
+    get_passenger_summary,
+    get_passenger_telemetry,
+    list_commercial_vehicles,
+    list_passenger_vehicles,
+    predict_frontend_energy,
+    store_gateway_telemetry,
+    stream_commercial_replay,
+)
 from ml.advanced_ev_intelligence.api.schemas import (
     AdvancedEnergyRequest,
     AdvancedEnergyResponse,
     BatteryAgingRequest,
     BatteryAgingResponse,
+    ChargingEstimateRequest,
+    ChargingProgressRequest,
+    CommercialBatteryAnalyzeRequest,
     FleetTCOEvaluateRequest,
     FleetTCOEvaluateResponse,
+    FrontendBatteryAnalyzeRequest,
+    GatewayTelemetryRequest,
     LegacyBatteryAnalyzeRequest,
     LegacyEnergyPredictRequest,
     LegacyEnergyPredictResponse,
@@ -79,13 +106,54 @@ class _LazyRuntime:
 runtime = _LazyRuntime()
 
 
-# ==================== PRESERVED BACKWARD-COMPATIBLE ENDPOINTS ====================
+# ==================== HEALTH & MODEL METADATA ====================
 
-@router.post("/energy/predict", response_model=LegacyEnergyPredictResponse, tags=["Legacy Backward-Compatible"])
+@router.get("/health", tags=["System"])
+def health_check() -> dict:
+    return {
+        "status": "ok",
+        "service": "evora-ml-intelligence",
+        "model_loaded": bool(
+            runtime.conformal.is_loaded or runtime.hybrid.is_loaded or runtime.legacy_service is not None
+        ),
+        "model_version": MODEL_VERSION,
+        "advanced_ml_enabled": is_advanced_ml_enabled(),
+        "commercial_router_registered": True,
+        "monitoring_router_registered": True,
+    }
+
+
+@router.get("/model/info", tags=["Machine Learning"])
+def model_info() -> dict:
+    return get_model_info_payload(runtime)
+
+
+# ==================== DUAL-CONTRACT BACKWARD-COMPATIBLE ENDPOINTS ====================
+
+@router.post("/energy/predict", response_model=LegacyEnergyPredictResponse, tags=["Legacy + Frontend Compat"])
 def legacy_energy_predict(req: LegacyEnergyPredictRequest) -> LegacyEnergyPredictResponse:
-    """Preserved legacy contract; routes to existing validated model unless EVORA_ADVANCED_ML_ENABLED=true."""
+    """Dual-contract predictor supporting both Member 3 legacy schema and frontend {vehicle_type, distance_km, duration_min, historical_trips}."""
     adv_flag = is_advanced_ml_enabled()
     dur = req.duration_min if req.duration_min is not None else (req.distance_km / req.avg_speed_kmh) * 60.0
+
+    # If frontend supplies explicit vehicle_type or historical_trips, use calibrated frontend-compatible helper
+    if req.vehicle_type is not None or req.historical_trips:
+        res = predict_frontend_energy(
+            runtime,
+            vehicle_type=req.vehicle_type,
+            distance_km=req.distance_km,
+            duration_min=dur,
+            avg_speed_kmh=req.avg_speed_kmh,
+            elevation_gain_m=req.elevation_gain_m,
+            elevation_loss_m=req.elevation_loss_m,
+            ambient_temp_c=req.ambient_temp_c,
+            hvac_power_kw=req.hvac_power_kw,
+            vehicle_weight_kg=req.vehicle_weight_kg,
+            start_soc_pct=req.start_soc_pct,
+            stop_ratio=req.stop_ratio,
+            historical_trips=req.historical_trips,
+        )
+        return LegacyEnergyPredictResponse(**res)
 
     if adv_flag and runtime.hybrid.is_loaded:
         pred = runtime.hybrid.predict(
@@ -101,10 +169,21 @@ def legacy_energy_predict(req: LegacyEnergyPredictRequest) -> LegacyEnergyPredic
             hvac_power_kw=req.hvac_power_kw,
             start_soc_pct=req.start_soc_pct,
         )
+        cons = round(pred.expected_energy_kwh * 1.18, 3)
         return LegacyEnergyPredictResponse(
             predicted_energy_kwh=pred.expected_energy_kwh,
             prediction_source=pred.prediction_source,
             advanced_ml_flag_enabled=True,
+            model=pred.model_name,
+            vehicle_type="Roewe E50",
+            distance_km=req.distance_km,
+            duration_min=dur,
+            energy_margin_kwh=round(cons - pred.expected_energy_kwh, 3),
+            conservative_energy_kwh=cons,
+            consumption_kwh_per_100km=round((pred.expected_energy_kwh / max(req.distance_km, 0.01)) * 100.0, 2),
+            historical_trips_used=0,
+            within_training_range=bool(pred.within_training_range),
+            warnings=list(pred.warnings or []),
         )
 
     if runtime.legacy_service is not None:
@@ -123,13 +202,22 @@ def legacy_energy_predict(req: LegacyEnergyPredictRequest) -> LegacyEnergyPredic
                 "is_pure_ev": 1.0,
             }
         )
+        margin = round(0.18 * kwh + 0.15, 3)
         return LegacyEnergyPredictResponse(
             predicted_energy_kwh=kwh,
             prediction_source="existing_validated_member3_xgboost",
             advanced_ml_flag_enabled=adv_flag,
+            model="Member3 XGBoost Regressor",
+            vehicle_type="Roewe E50",
+            distance_km=req.distance_km,
+            duration_min=dur,
+            energy_margin_kwh=margin,
+            conservative_energy_kwh=round(kwh + margin, 3),
+            consumption_kwh_per_100km=round((kwh / max(req.distance_km, 0.01)) * 100.0, 2),
+            historical_trips_used=0,
+            within_training_range=req.distance_km <= 85.0,
         )
 
-    # Pure physics fallback (never mislabeled as trained ML!)
     fb = runtime.hybrid.predict(
         distance_km=req.distance_km,
         duration_min=dur,
@@ -137,16 +225,42 @@ def legacy_energy_predict(req: LegacyEnergyPredictRequest) -> LegacyEnergyPredic
         curb_mass_kg=req.vehicle_weight_kg,
         payload_kg=0.0,
     )
+    cons = round(fb.expected_energy_kwh * 1.18, 3)
     return LegacyEnergyPredictResponse(
         predicted_energy_kwh=fb.expected_energy_kwh,
         prediction_source="physics_fallback_untrained",
         advanced_ml_flag_enabled=adv_flag,
+        model=fb.model_name,
+        vehicle_type="Roewe E50",
+        distance_km=req.distance_km,
+        duration_min=dur,
+        energy_margin_kwh=round(cons - fb.expected_energy_kwh, 3),
+        conservative_energy_kwh=cons,
+        consumption_kwh_per_100km=round((fb.expected_energy_kwh / max(req.distance_km, 0.01)) * 100.0, 2),
+        historical_trips_used=0,
+        within_training_range=bool(fb.within_training_range),
+        warnings=list(fb.warnings or []),
     )
 
 
-@router.post("/battery/analyze", tags=["Legacy Backward-Compatible"])
-def legacy_battery_analyze(req: LegacyBatteryAnalyzeRequest) -> dict:
-    """Preserved legacy battery capacity & measured SOH analysis contract."""
+@router.post("/battery/analyze", tags=["Legacy + Frontend Compat"])
+def dual_battery_analyze(
+    req: Union[FrontendBatteryAnalyzeRequest, LegacyBatteryAnalyzeRequest],
+) -> dict:
+    """Dual-contract battery analyzer preserving opti-battery schema AND serving frontend conformal analysis."""
+    if isinstance(req, FrontendBatteryAnalyzeRequest):
+        return analyze_frontend_battery(
+            runtime,
+            vehicle_type=req.vehicle_type,
+            battery_capacity_kwh=req.battery_capacity_kwh,
+            soc=req.soc,
+            soh=req.soh,
+            reserve_soc=req.reserve_soc,
+            distance_km=req.distance_km,
+            duration_min=req.duration_min,
+            historical_trips=req.historical_trips,
+        )
+
     spec = BatterySpec(
         vehicle_id=req.vehicle_id,
         model_name=req.model_name,
@@ -156,6 +270,114 @@ def legacy_battery_analyze(req: LegacyBatteryAnalyzeRequest) -> dict:
         measured_soh_pct=req.measured_soh_pct,
     )
     return calculate_remaining_usable_capacity(spec, current_soc_pct=req.current_soc_pct).to_dict()
+
+
+# ==================== CHARGING ESTIMATION & PROGRESS ====================
+
+@router.post("/charging/estimate", tags=["Charging Intelligence"])
+def charging_estimate(req: ChargingEstimateRequest) -> dict:
+    return estimate_charging_duration(
+        required_energy_kwh=req.required_energy_kwh,
+        charger_power_kw=req.charger_power_kw,
+        vehicle_max_charging_power_kw=req.vehicle_max_charging_power_kw,
+        charging_efficiency=req.charging_efficiency,
+    )
+
+
+@router.post("/monitor/charging/progress", tags=["Dynamic Battery Monitoring"])
+def charging_progress(req: ChargingProgressRequest) -> dict:
+    return estimate_charging_progress(
+        usable_capacity_kwh=req.usable_capacity_kwh,
+        initial_soc=req.initial_soc,
+        target_soc=req.target_soc,
+        charger_power_kw=req.charger_power_kw,
+        vehicle_max_charging_power_kw=req.vehicle_max_charging_power_kw,
+        elapsed_minutes=req.elapsed_minutes,
+        efficiency=req.efficiency,
+    )
+
+
+# ==================== PARQUET HISTORICAL TELEMETRY & COMMERCIAL FLEET ====================
+
+@router.get("/vehicles", tags=["Vehicle Telemetry"])
+def vehicles_list() -> dict:
+    return list_passenger_vehicles()
+
+
+@router.get("/telemetry/{vehicle_id}", tags=["Vehicle Telemetry"])
+def vehicle_telemetry(vehicle_id: int, limit: int = Query(default=20, ge=1, le=200)) -> dict:
+    return get_passenger_telemetry(vehicle_id, limit=limit)
+
+
+@router.get("/vehicles/{vehicle_id}/summary", tags=["Vehicle Telemetry"])
+def vehicle_summary(vehicle_id: int) -> dict:
+    return get_passenger_summary(vehicle_id)
+
+
+@router.get("/commercial/vehicles", tags=["Commercial Fleet"])
+def commercial_vehicles() -> dict:
+    return list_commercial_vehicles()
+
+
+@router.get("/commercial/{truck_id}/battery", tags=["Commercial Fleet"])
+def commercial_battery(truck_id: str) -> dict:
+    return get_commercial_battery(truck_id)
+
+
+@router.get("/commercial/{truck_id}/telemetry", tags=["Commercial Fleet"])
+def commercial_telemetry(truck_id: str, limit: int = Query(default=80, ge=1, le=500)) -> dict:
+    return get_commercial_telemetry(truck_id, limit=limit)
+
+
+@router.get("/commercial/{truck_id}/energy-history", tags=["Commercial Fleet"])
+def commercial_energy_history(truck_id: str) -> dict:
+    return get_commercial_energy_history(truck_id)
+
+
+@router.get("/commercial/{truck_id}/summary", tags=["Commercial Fleet"])
+def commercial_summary(truck_id: str) -> dict:
+    return get_commercial_summary(truck_id)
+
+
+@router.get("/commercial/{truck_id}/charging", tags=["Commercial Fleet"])
+def commercial_charging(truck_id: str) -> dict:
+    return get_commercial_charging(truck_id)
+
+
+@router.post("/commercial/{truck_id}/analyze", tags=["Commercial Fleet"])
+def commercial_analyze(truck_id: str, req: CommercialBatteryAnalyzeRequest) -> dict:
+    return analyze_commercial_truck(
+        runtime,
+        truck_id,
+        battery_capacity_kwh=req.battery_capacity_kwh,
+        soc=req.soc,
+        soh=req.soh,
+        distance_km=req.distance_km,
+        duration_min=req.duration_min,
+        reserve_soc=req.reserve_soc,
+    )
+
+
+# ==================== GATEWAY TELEMETRY & WEBSOCKET REPLAY ====================
+
+@router.post("/monitor/telemetry", tags=["Dynamic Battery Monitoring"])
+def post_gateway_telemetry(req: GatewayTelemetryRequest) -> dict:
+    return store_gateway_telemetry(req.model_dump())
+
+
+@router.get("/monitor/telemetry/{vehicle_id}/latest", tags=["Dynamic Battery Monitoring"])
+def latest_gateway_telemetry(vehicle_id: str) -> dict:
+    return get_latest_gateway_telemetry(vehicle_id)
+
+
+@router.websocket("/monitor/replay/{truck_id}")
+async def replay_websocket(
+    websocket: WebSocket,
+    truck_id: str,
+    speed: float = 120.0,
+    limit: int = 60,
+) -> None:
+    await stream_commercial_replay(websocket, truck_id=truck_id, speed=speed, limit=limit)
 
 
 # ==================== VERSIONED ADVANCED EVORA INTELLIGENCE ENDPOINTS ====================
@@ -216,7 +438,6 @@ def _kwargs_from_energy_req(req: AdvancedEnergyRequest) -> dict:
 def predict_energy_hybrid(req: AdvancedEnergyRequest) -> AdvancedEnergyResponse:
     kw = _kwargs_from_energy_req(req)
     hyb = runtime.hybrid.predict(**kw)
-    # Pair with conformal upper bound when loaded so conservative_energy_kwh is statistically calibrated
     if runtime.conformal.is_loaded:
         conf = runtime.conformal.predict_conformal(nominal_coverage=req.nominal_coverage, **kw)
         cons_kwh = conf.conservative_energy_kwh
@@ -386,7 +607,6 @@ def evaluate_fleet_tco(req: FleetTCOEvaluateRequest) -> FleetTCOEvaluateResponse
 
 @router.post("/vehicle-adaptation/update", tags=["EVora Advanced Intelligence"])
 def update_vehicle_adaptation(req: VehicleAdaptationUpdateRequest) -> dict:
-    # Compute physics baseline & frozen ML residual for this completed trip
     dist = req.distance_km or 0.0
     dur = req.duration_min or 0.0
     spd = req.avg_speed_kmh or ((dist / (dur / 60.0)) if dur > 0 else 40.0)
@@ -433,7 +653,7 @@ def create_evora_app() -> FastAPI:
     app = FastAPI(
         title="EVora — Advanced Hybrid EV Intelligence Service",
         version=MODEL_VERSION,
-        description="Physics-Residual Hybrid + Split-Conformal CQR + BatteryLife Li-ion TCO Service",
+        description="Physics-Residual Hybrid + Split-Conformal CQR + BatteryLife Li-ion TCO + Historical Parquet Telemetry",
     )
     app.add_middleware(
         CORSMiddleware,

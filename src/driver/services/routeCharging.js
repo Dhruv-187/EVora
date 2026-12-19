@@ -55,8 +55,24 @@ export async function analyzeRouteChargers(
   const profile = payload.profile ?? "driving-car";
 
   const bbox = routeBboxWithBuffer(coords, corridorKm);
-  const { chargers: rawChargers, warnings: ocmWarnings } = await ocmClient.fetchChargers({ bbox });
-  const warnings = [...ocmWarnings];
+  const warnings = [];
+  const mergedById = new Map();
+  if (Array.isArray(payload.station_catalog) && payload.station_catalog.length > 0) {
+    for (const ch of payload.station_catalog) {
+      if (ch?.id) mergedById.set(ch.id, ch);
+    }
+    for (const ch of ocmClient.stationIndex.values()) {
+      if (ch?.id && !mergedById.has(ch.id)) mergedById.set(ch.id, ch);
+    }
+  } else {
+    const { chargers: ocmChargers, warnings: ocmWarnings } = await ocmClient.fetchChargers({ bbox });
+    warnings.push(...ocmWarnings);
+    for (const ch of ocmChargers) {
+      if (ch?.id && !mergedById.has(ch.id)) mergedById.set(ch.id, ch);
+    }
+  }
+  const rawChargers = [...mergedById.values()];
+  ocmClient.indexStations(rawChargers);
 
   const liveProvider = getLiveProvider();
   const { chargers, warnings: liveWarnings } = await liveProvider.enrichChargers(rawChargers);

@@ -176,5 +176,119 @@
         "Quantity": 2
       }
     ]
+  },
+  {
+    "ID": 90001,
+    "AddressInfo": {
+      "Title": "CS-12 · Manish Nagar Fast Hub",
+      "AddressLine1": "Manish Nagar Square",
+      "Town": "Nagpur",
+      "StateOrProvince": "Maharashtra",
+      "Postcode": "440015",
+      "Latitude": 21.0842,
+      "Longitude": 79.0748
+    },
+    "OperatorInfo": { "Title": "VoltGrid Nagpur" },
+    "StatusType": { "ID": 50, "IsOperational": true },
+    "DateLastStatusUpdate": "2026-12-19T10:00:00Z",
+    "NumberOfPoints": 2,
+    "Connections": [
+      {
+        "ConnectionTypeID": 33,
+        "ConnectionType": { "Title": "CCS (Type 2)" },
+        "CurrentType": { "Title": "DC" },
+        "PowerKW": 60,
+        "Quantity": 2
+      },
+      {
+        "ConnectionTypeID": 25,
+        "ConnectionType": { "Title": "Type 2 (Socket Only)" },
+        "CurrentType": { "Title": "AC" },
+        "PowerKW": 22,
+        "Quantity": 1
+      }
+    ]
+  },
+  {
+    "ID": 90002,
+    "AddressInfo": {
+      "Title": "CS-09 · Wardha Road DC Plaza",
+      "AddressLine1": "Wardha Rd near Airport South",
+      "Town": "Nagpur",
+      "StateOrProvince": "Maharashtra",
+      "Postcode": "440025",
+      "Latitude": 21.0706,
+      "Longitude": 79.0655
+    },
+    "OperatorInfo": { "Title": "MahaCharge Network" },
+    "StatusType": { "ID": 50, "IsOperational": true },
+    "DateLastStatusUpdate": "2026-12-19T10:00:00Z",
+    "NumberOfPoints": 2,
+    "Connections": [
+      {
+        "ConnectionTypeID": 33,
+        "ConnectionType": { "Title": "CCS (Type 2)" },
+        "CurrentType": { "Title": "DC" },
+        "PowerKW": 50,
+        "Quantity": 2
+      },
+      {
+        "ConnectionTypeID": 25,
+        "ConnectionType": { "Title": "Type 2 (Socket Only)" },
+        "CurrentType": { "Title": "AC" },
+        "PowerKW": 11,
+        "Quantity": 1
+      }
+    ]
+  },
+  {
+    "ID": 90003,
+    "AddressInfo": {
+      "Title": "CS-19 · MIHAN SEZ Corridor Hub",
+      "AddressLine1": "Outer Ring / MIHAN Freight Corridor",
+      "Town": "Nagpur",
+      "StateOrProvince": "Maharashtra",
+      "Postcode": "441108",
+      "Latitude": 21.0532,
+      "Longitude": 79.0268
+    },
+    "OperatorInfo": { "Title": "GreenFreight Corridor" },
+    "StatusType": { "ID": 50, "IsOperational": true },
+    "DateLastStatusUpdate": "2026-12-19T10:00:00Z",
+    "NumberOfPoints": 2,
+    "Connections": [
+      {
+        "ConnectionTypeID": 33,
+        "ConnectionType": { "Title": "CCS (Type 2)" },
+        "CurrentType": { "Title": "DC" },
+        "PowerKW": 60,
+        "Quantity": 2
+      }
+    ]
+  },
+  {
+    "ID": 90004,
+    "AddressInfo": {
+      "Title": "CS-04 · Civil Lines Service Depot",
+      "AddressLine1": "Civil Lines Yard",
+      "Town": "Nagpur",
+      "StateOrProvince": "Maharashtra",
+      "Postcode": "440001",
+      "Latitude": 21.1538,
+      "Longitude": 79.0706
+    },
+    "OperatorInfo": { "Title": "Apex Internal Depot" },
+    "StatusType": { "ID": 50, "IsOperational": true },
+    "DateLastStatusUpdate": "2026-12-19T10:00:00Z",
+    "NumberOfPoints": 2,
+    "Connections": [
+      {
+        "ConnectionTypeID": 33,
+        "ConnectionType": { "Title": "CCS (Type 2)" },
+        "CurrentType": { "Title": "DC" },
+        "PowerKW": 50,
+        "Quantity": 2
+      }
+    ]
   }
 ]

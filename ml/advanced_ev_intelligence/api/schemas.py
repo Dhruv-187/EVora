@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional, Union
 
 from pydantic import BaseModel, Field
 
 
-# ---- Backward-Compatible Legacy Contracts (Preserved intact!) ----
+# ---- Backward-Compatible + Dual-Contract Schemas ----
 
 class LegacyEnergyPredictRequest(BaseModel):
+    vehicle_type: Optional[str] = None
     distance_km: float = Field(..., gt=0.01)
     avg_speed_kmh: float = Field(default=42.0, gt=2.0)
     duration_min: Optional[float] = Field(default=None, gt=0.1)
@@ -20,12 +21,23 @@ class LegacyEnergyPredictRequest(BaseModel):
     vehicle_weight_kg: float = Field(default=1650.0, gt=300.0)
     start_soc_pct: float = Field(default=75.0, ge=0.0, le=100.0)
     stop_ratio: float = Field(default=0.12, ge=0.0, le=0.95)
+    historical_trips: Optional[List[Dict[str, Any]]] = None
 
 
 class LegacyEnergyPredictResponse(BaseModel):
     predicted_energy_kwh: float
     prediction_source: str
     advanced_ml_flag_enabled: bool
+    model: Optional[str] = None
+    vehicle_type: Optional[str] = None
+    distance_km: Optional[float] = None
+    duration_min: Optional[float] = None
+    energy_margin_kwh: Optional[float] = None
+    conservative_energy_kwh: Optional[float] = None
+    consumption_kwh_per_100km: Optional[float] = None
+    historical_trips_used: Optional[int] = None
+    within_training_range: Optional[bool] = None
+    warnings: List[str] = Field(default_factory=list)
 
 
 class LegacyBatteryAnalyzeRequest(BaseModel):
@@ -36,6 +48,56 @@ class LegacyBatteryAnalyzeRequest(BaseModel):
     current_soc_pct: float = Field(..., ge=0.0, le=100.0)
     reserve_soc_pct: float = Field(default=15.0, ge=0.0, le=50.0)
     measured_soh_pct: Optional[float] = Field(default=None, ge=40.0, le=105.0)
+
+
+class FrontendBatteryAnalyzeRequest(BaseModel):
+    vehicle_type: str = "Roewe E50"
+    battery_capacity_kwh: float = Field(..., gt=1.0)
+    soc: float = Field(..., ge=0.0, le=100.0)
+    soh: float = Field(default=100.0, gt=0.0, le=105.0)
+    reserve_soc: float = Field(default=15.0, ge=0.0, le=95.0)
+    distance_km: float = Field(..., gt=0.01)
+    duration_min: float = Field(..., gt=0.1)
+    historical_trips: Optional[List[Dict[str, Any]]] = None
+
+
+class CommercialBatteryAnalyzeRequest(BaseModel):
+    battery_capacity_kwh: float = Field(..., gt=1.0)
+    soc: float = Field(..., ge=0.0, le=100.0)
+    soh: float = Field(default=100.0, gt=0.0, le=105.0)
+    distance_km: float = Field(..., gt=0.01)
+    duration_min: float = Field(..., gt=0.1)
+    reserve_soc: float = Field(default=15.0, ge=0.0, le=95.0)
+
+
+class ChargingEstimateRequest(BaseModel):
+    required_energy_kwh: float = Field(..., ge=0.0)
+    charger_power_kw: float = Field(..., gt=0.1)
+    vehicle_max_charging_power_kw: float = Field(..., gt=0.1)
+    charging_efficiency: float = Field(default=0.9, gt=0.1, le=1.0)
+
+
+class ChargingProgressRequest(BaseModel):
+    usable_capacity_kwh: float = Field(..., gt=0.5)
+    initial_soc: float = Field(..., ge=0.0, le=100.0)
+    target_soc: float = Field(..., gt=0.0, le=100.0)
+    charger_power_kw: float = Field(..., gt=0.1)
+    vehicle_max_charging_power_kw: float = Field(..., gt=0.1)
+    elapsed_minutes: float = Field(..., ge=0.0)
+    efficiency: float = Field(default=0.9, gt=0.1, le=1.0)
+
+
+class GatewayTelemetryRequest(BaseModel):
+    vehicle_id: str = Field(..., min_length=1)
+    timestamp: str
+    soc: float = Field(..., ge=0.0, le=100.0)
+    soh: Optional[float] = Field(default=None, gt=0.0, le=105.0)
+    voltage_v: Optional[float] = Field(default=None, gt=0.0)
+    current_a: Optional[float] = None
+    battery_temperature_c: Optional[float] = None
+    charging_power_kw: Optional[float] = Field(default=None, ge=0.0)
+    charging_status: Literal["charging", "discharging", "idle", "unknown"] = "unknown"
+    source: Literal["manual", "vehicle_gateway", "oem_api"] = "manual"
 
 
 # ---- Advanced Versioned Endpoints (Section 10) ----

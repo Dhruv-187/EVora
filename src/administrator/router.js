@@ -1,8 +1,16 @@
 import { Router } from "express";
 import { settings } from "../shared/config.js";
+import {
+  approveContinuityState,
+  getContinuityState,
+  resetContinuityState,
+  scanContinuityCustody,
+} from "../shared/services/continuityStore.js";
 import { callMlService } from "../shared/services/energyAdapter.js";
 import { geocoder, GeocoderError } from "../shared/services/geocoder.js";
+import { getActiveFailedStationIds, resetIncidents } from "../shared/services/incidentStore.js";
 import { ocmClient } from "../shared/services/ocmClient.js";
+import { evaluateContinuity } from "./services/continuityService.js";
 import { optimizeFleet } from "./services/fleetOptimizer.js";
 import { evaluateCandidateRoutes } from "./services/reliability.js";
 import { replanFleetAfterOutage, simulateOutage } from "./services/resilience.js";
@@ -56,6 +64,7 @@ administratorRouter.post("/routes/reliability", async (req, res) => {
       max_alternatives = 3,
       corridor_km = 5.0,
       exclude_station_ids = [],
+      station_catalog = [],
     } = req.body || {};
 
     const oRes = await geocoder.resolve(origin);
@@ -72,6 +81,7 @@ administratorRouter.post("/routes/reliability", async (req, res) => {
         maxAlternatives: max_alternatives,
         corridorKm: corridor_km,
         excludeStationIds: exclude_station_ids,
+        stationCatalog: station_catalog,
       });
 
     return res.json({
@@ -99,7 +109,12 @@ administratorRouter.post("/fleet/optimize", async (req, res) => {
 // POST /resilience/simulate
 administratorRouter.post("/resilience/simulate", async (req, res) => {
   try {
-    const result = await simulateOutage(req.body || {});
+    const body = req.body || {};
+    const failedIds =
+      Array.isArray(body.failed_station_ids) && body.failed_station_ids.length
+        ? body.failed_station_ids
+        : getActiveFailedStationIds();
+    const result = await simulateOutage({ ...body, failed_station_ids: failedIds });
     return res.json(result);
   } catch (err) {
     return handleError(res, err);
@@ -109,14 +124,77 @@ administratorRouter.post("/resilience/simulate", async (req, res) => {
 // POST /fleet/replan
 administratorRouter.post("/fleet/replan", async (req, res) => {
   try {
-    const result = await replanFleetAfterOutage(req.body || {});
+    const body = req.body || {};
+    const failedIds =
+      Array.isArray(body.failed_station_ids) && body.failed_station_ids.length
+        ? body.failed_station_ids
+        : getActiveFailedStationIds();
+    const result = await replanFleetAfterOutage({ ...body, failed_station_ids: failedIds });
     return res.json(result);
   } catch (err) {
     return handleError(res, err);
   }
 });
 
-// ==================== Member 3: EVora Advanced ML Bridge ====================
+// GET /continuity/state
+administratorRouter.get("/continuity/state", (_req, res) => {
+  try {
+    return res.json(getContinuityState());
+  } catch (err) {
+    return handleError(res, err);
+  }
+});
+
+// POST /continuity/evaluate
+administratorRouter.post("/continuity/evaluate", (req, res) => {
+  try {
+    const body = req.body || {};
+    const resEval = evaluateContinuity({
+      queue: body.queue != null ? Number(body.queue) : undefined,
+      soc: body.soc != null ? Number(body.soc) : undefined,
+      weight: body.weight != null ? Number(body.weight) : undefined,
+      energyFactor: body.energyFactor != null ? Number(body.energyFactor) : undefined,
+    });
+    if (!resEval.valid) {
+      return res.status(422).json({ detail: "Scenario parameters out of valid range." });
+    }
+    return res.json(resEval);
+  } catch (err) {
+    return handleError(res, err);
+  }
+});
+
+// POST /continuity/approve
+administratorRouter.post("/continuity/approve", (req, res) => {
+  try {
+    const updated = approveContinuityState(req.body || {});
+    return res.json(updated);
+  } catch (err) {
+    return handleError(res, err);
+  }
+});
+
+// POST /continuity/custody/scan
+administratorRouter.post("/continuity/custody/scan", (req, res) => {
+  try {
+    const updated = scanContinuityCustody(req.body || {});
+    return res.json(updated);
+  } catch (err) {
+    return handleError(res, err);
+  }
+});
+
+// POST /continuity/reset
+administratorRouter.post("/continuity/reset", (_req, res) => {
+  try {
+    resetIncidents();
+    return res.json(resetContinuityState());
+  } catch (err) {
+    return handleError(res, err);
+  }
+});
+
+// ==================== EVora Advanced Hybrid ML Bridge (:8000) ====================
 
 // GET /ml/status
 administratorRouter.get("/ml/status", async (_req, res) => {
@@ -153,7 +231,7 @@ administratorRouter.get("/ml/status", async (_req, res) => {
       ml_enabled: true,
       fallback_active: true,
       ml_service_url: settings.mlServiceUrl,
-      detail: `ML service unreachable (${err.message}); mathematical_fallback is active.`,
+      detail: `ML service unreachable (${err.message}); fallback active.`,
     });
   }
 });
@@ -190,14 +268,19 @@ administratorRouter.post("/vehicle-adaptation/update", (req, res) =>
   proxyMlPost("/vehicle-adaptation/update", req.body || {}, res)
 );
 
-// POST /battery/analyze (proxies ML service, or falls back to local capacity calculation)
+// POST /battery/analyze (proxies ML service, or falls back to deterministic capacity calculation)
 administratorRouter.post("/battery/analyze", async (req, res) => {
   const body = req.body || {};
   if (settings.mlEnabled) {
     try {
       const mlRes = await callMlService("/battery/analyze", { method: "POST", body });
       if (mlRes.ok && mlRes.data) {
-        return res.json(mlRes.data);
+        return res.json({
+          ...mlRes.data,
+          effective_usable_capacity_kwh:
+            mlRes.data.effective_usable_capacity_kwh ??
+            mlRes.data.current_full_usable_capacity_kwh,
+        });
       }
     } catch {
       // Fall back to deterministic capacity calculation
@@ -211,7 +294,7 @@ administratorRouter.post("/battery/analyze", async (req, res) => {
   const effectiveUsableKwh = Number((nominal * usableRatio * (soh / 100)).toFixed(2));
   const remainingKwh = Number((effectiveUsableKwh * (currentSoc / 100)).toFixed(2));
   const usableAboveReserveKwh = Number(
-    (effectiveUsableKwh * Math.max(0, currentSoc - reserveSoc) / 100).toFixed(2)
+    ((effectiveUsableKwh * Math.max(0, currentSoc - reserveSoc)) / 100).toFixed(2)
   );
   return res.json({
     vehicle_id: body.vehicle_id || "EV-001",

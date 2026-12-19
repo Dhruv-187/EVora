@@ -14,3 +14,5 @@ env/
 data/raw/eved/eVED_*_week.csv
 ml/advanced_ev_intelligence/data/raw/
 *.part
+
+/.env

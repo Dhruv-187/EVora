@@ -1,9 +1,19 @@
 import { Router } from "express";
 import { buildChargingSchedule } from "../administrator/services/scheduler.js";
+import { getEnergyEstimator } from "../shared/services/energyAdapter.js";
+import { evaluateBatteryFeasibility } from "../shared/services/feasibility.js";
 import { geocoder, GeocoderError } from "./shared-bridge.js";
 import { filterCompatibleConnectors } from "../shared/services/normalizer.js";
 import { ocmClient } from "../shared/services/ocmClient.js";
 import { getLiveProvider } from "../shared/services/ocpiAdapter.js";
+import {
+  applyIncidentOverlays,
+  getActiveFailedStationIds,
+  getActiveIncidents,
+  recordIncident,
+  resetIncidents,
+  resolveIncident,
+} from "../shared/services/incidentStore.js";
 import { orsClient } from "../shared/services/orsClient.js";
 import { computeTspStopOrder } from "../shared/services/routeGraph.js";
 import { calculateChargerDetour } from "./services/detour.js";
@@ -70,7 +80,7 @@ driverRouter.get("/chargers", async (req, res) => {
       return res.status(400).json({ detail: "Provide either (lat and lon) or bbox query parameters." });
     }
 
-    const { chargers: rawChargers, staticSource, cacheHit, warnings: ocmWarnings } =
+    const { chargers: fetchedChargers, staticSource, cacheHit, warnings: ocmWarnings } =
       await ocmClient.fetchChargers({
         lat: latNum,
         lon: lonNum,
@@ -80,8 +90,31 @@ driverRouter.get("/chargers", async (req, res) => {
       });
 
     const warnings = [...ocmWarnings];
+    let rawChargers = [...fetchedChargers];
+    const isNagpurQuery =
+      latNum != null && lonNum != null && latNum >= 20.8 && latNum <= 21.5 && lonNum >= 78.8 && lonNum <= 79.4;
+    if (isNagpurQuery && rawChargers.length < 4) {
+      const nagpurSnapshot = ocmClient.loadFallbackSnapshot({
+        lat: latNum,
+        lon: lonNum,
+        radiusKm: radiusNum,
+        bbox: parsedBbox,
+      });
+      const existingIds = new Set(rawChargers.map((c) => c.id));
+      for (const ch of nagpurSnapshot) {
+        if (!existingIds.has(ch.id)) {
+          existingIds.add(ch.id);
+          rawChargers.push(ch);
+        }
+      }
+      if (nagpurSnapshot.length) {
+        warnings.push("Merged Nagpur regional corridor snapshot listings with live OCM results.");
+      }
+    }
+
     const liveProvider = getLiveProvider();
-    const { chargers, warnings: liveWarnings } = await liveProvider.enrichChargers(rawChargers);
+    const { chargers: liveEnriched, warnings: liveWarnings } = await liveProvider.enrichChargers(rawChargers);
+    const chargers = applyIncidentOverlays(liveEnriched);
     warnings.push(...liveWarnings);
 
     const connectorList = connectors
@@ -130,6 +163,124 @@ driverRouter.get("/chargers", async (req, res) => {
         warnings,
       },
       chargers: filtered,
+    });
+  } catch (err) {
+    return handleError(res, err);
+  }
+});
+
+// GET /chargers/incidents
+driverRouter.get("/chargers/incidents", (req, res) => {
+  try {
+    const includeResolved = String(req.query.include_resolved || "false").toLowerCase() === "true";
+    const incidents = getActiveIncidents({ includeResolved });
+    return res.json({
+      total_active: incidents.filter((i) => i.status === "active").length,
+      active_failed_station_ids: getActiveFailedStationIds(),
+      incidents,
+    });
+  } catch (err) {
+    return handleError(res, err);
+  }
+});
+
+// POST /chargers/incidents
+driverRouter.post("/chargers/incidents", (req, res) => {
+  try {
+    const created = recordIncident(req.body || {});
+    return res.status(201).json(created);
+  } catch (err) {
+    return handleError(res, err);
+  }
+});
+
+// POST /chargers/incidents/reset
+driverRouter.post("/chargers/incidents/reset", (_req, res) => {
+  try {
+    return res.json(resetIncidents());
+  } catch (err) {
+    return handleError(res, err);
+  }
+});
+
+// POST /chargers/incidents/:eventId/resolve
+driverRouter.post("/chargers/incidents/:eventId/resolve", (req, res) => {
+  try {
+    const resolved = resolveIncident(req.params.eventId);
+    return res.json(resolved);
+  } catch (err) {
+    return handleError(res, err);
+  }
+});
+
+// POST /routes/handoff-preview
+driverRouter.post("/routes/handoff-preview", async (req, res) => {
+  try {
+    const {
+      sender_origin,
+      receiver_origin,
+      transfer_hub,
+      urgent_destination,
+      receiver_secondary_destination,
+      depot,
+      profile = "driving-car",
+    } = req.body || {};
+
+    if (!["driving-car", "driving-hgv", "cycling-electric"].includes(profile)) {
+      return res.status(422).json({ detail: "Invalid routing profile." });
+    }
+
+    const [sOrig, rOrig, hub, uDest, rSec, dep] = await Promise.all([
+      geocoder.resolve(sender_origin),
+      geocoder.resolve(receiver_origin),
+      geocoder.resolve(transfer_hub),
+      geocoder.resolve(urgent_destination),
+      geocoder.resolve(receiver_secondary_destination),
+      geocoder.resolve(depot),
+    ]);
+
+    const legPair = async (fromName, fromPt, toName, toPt) => {
+      const { routes, dataSource, warnings } = await orsClient.getDirections(
+        [
+          [fromPt.lon, fromPt.lat],
+          [toPt.lon, toPt.lat],
+        ],
+        profile,
+        1
+      );
+      const best = routes[0];
+      return {
+        dataSource,
+        warnings,
+        leg: {
+          from: fromName,
+          to: toName,
+          distance_km: best.distance_km,
+          duration_min: best.duration_min,
+          geometry: best.geometry,
+        },
+      };
+    };
+
+    const [s1, s2, r1, r2, r3, r4] = await Promise.all([
+      legPair("sender_origin", sOrig.resolved, "transfer_hub", hub.resolved),
+      legPair("transfer_hub", hub.resolved, "depot", dep.resolved),
+      legPair("receiver_origin", rOrig.resolved, "transfer_hub", hub.resolved),
+      legPair("transfer_hub", hub.resolved, "urgent_destination", uDest.resolved),
+      legPair("urgent_destination", uDest.resolved, "receiver_secondary_destination", rSec.resolved),
+      legPair("receiver_secondary_destination", rSec.resolved, "depot", dep.resolved),
+    ]);
+
+    const sources = [s1, s2, r1, r2, r3, r4].map((x) => x.dataSource);
+    const warnings = [...new Set([s1, s2, r1, r2, r3, r4].flatMap((x) => x.warnings))];
+
+    return res.json({
+      data_source: sources.every((s) => s === "openrouteservice")
+        ? "openrouteservice"
+        : "estimated_fallback",
+      sender_legs: [s1.leg, s2.leg],
+      receiver_legs: [r1.leg, r2.leg, r3.leg, r4.leg],
+      warnings,
     });
   } catch (err) {
     return handleError(res, err);
@@ -320,6 +471,7 @@ driverRouter.post("/routes/plan-with-charging", async (req, res) => {
       arrival_time = null,
       latest_departure_time = null,
       turnaround_buffer_min = 5,
+      station_catalog = [],
     } = payload;
 
     const warnings = [];
@@ -356,34 +508,71 @@ driverRouter.post("/routes/plan-with-charging", async (req, res) => {
     );
     warnings.push(...dirWarns);
 
+    const estimator = getEnergyEstimator();
     const plans = [];
     for (const route of routes) {
       if (wpResolved.length) route.waypoint_order = orderedIndices;
+      const energyEst = await estimator.estimateKwhAsync({
+        vehicle,
+        distanceKm: route.distance_km,
+        durationMin: route.duration_min,
+        payloadKg: payload.payload_kg ?? 0,
+        trafficFactor: payload.traffic_factor ?? 1.0,
+      });
+      warnings.push(...(energyEst.warnings || []));
+      const effectiveEnergyReq =
+        energy_required_kwh != null ? energy_required_kwh : energyEst.conservativeEnergyKwh;
+
       const charging = await analyzeRouteChargers(
         {
           route_id: route.route_id,
           geometry: route.geometry,
           corridor_km,
           vehicle,
-          energy_required_kwh,
+          energy_required_kwh: effectiveEnergyReq,
           max_backups_per_primary,
           charger_efficiency,
           operational_only,
           min_power_kw,
           include_road_detours,
           profile,
+          station_catalog,
         },
         { originResolved: oRes.resolved, destinationResolved: dRes.resolved }
       );
       warnings.push(...charging.warnings);
 
       const primary = charging.primary_station;
+      const feas = evaluateBatteryFeasibility({
+        vehicle,
+        energyKwh: energyEst.energyKwh,
+        conservativeEnergyKwh: energyEst.conservativeEnergyKwh,
+        withinTrainingRange: energyEst.withinTrainingRange,
+        sohPct: vehicle.soh_pct ?? null,
+        hasReachableCharger: Boolean(primary),
+      });
       const detourExtra = primary?.road_detour?.extra_duration_min ?? 0;
       const chargeMin = primary?.estimated_charge_duration_min ?? 0;
       const totalMin = Number((route.duration_min + detourExtra + chargeMin).toFixed(1));
 
       plans.push({
         route,
+        energy_prediction: {
+          predicted_energy_kwh: energyEst.energyKwh,
+          conservative_energy_kwh: energyEst.conservativeEnergyKwh,
+          energy_margin_kwh: energyEst.energyMarginKwh,
+          prediction_source: energyEst.source,
+          prediction_model: energyEst.model,
+          within_training_range: energyEst.withinTrainingRange,
+        },
+        battery_feasibility: {
+          arrival_soc_without_charge_pct: feas.arrivalSocWithoutChargePct,
+          is_battery_feasible: feas.isBatteryFeasible,
+          prediction_verified: feas.predictionVerified,
+          needs_mandatory_charging: feas.needsMandatoryCharging,
+          needs_preventive_charging: feas.needsPreventiveCharging,
+          reason: feas.preventiveChargeReason,
+        },
         charging,
         estimated_total_duration_min: totalMin,
         has_compatible_charger: Boolean(primary),
@@ -461,6 +650,7 @@ driverRouter.post("/routes/plan-with-charging", async (req, res) => {
       waypoints_resolved: wpResolved,
       profile,
       route_data_source: dataSource,
+      energy_source: plans[0]?.energy_prediction?.prediction_source ?? "mathematical_fallback",
       recommended_route_id: bestPlan?.route?.route_id ?? null,
       plans,
       proposed_schedule: proposedSchedule,

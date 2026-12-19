@@ -10,6 +10,7 @@ export async function simulateOutage(payload) {
     vehicles = [],
     corridor_km = 5.0,
     profile = "driving-car",
+    station_catalog = [],
   } = payload;
 
   const failed = new Set(failed_station_ids);
@@ -55,6 +56,7 @@ export async function simulateOutage(payload) {
       profile,
       corridorKm: corridor_km,
       excludeStationIds: failed_station_ids,
+      stationCatalog: station_catalog,
     });
 
     const feasible = evaluations.filter((e) => e.is_battery_feasible && e.primary_charger_id);
@@ -109,6 +111,7 @@ export async function replanFleetAfterOutage(payload) {
     traffic_factor = 1.0,
     profile = "driving-car",
     turnaround_buffer_min = 5,
+    station_catalog = [],
   } = payload;
 
   const failed = new Set(failed_station_ids);
@@ -164,6 +167,7 @@ export async function replanFleetAfterOutage(payload) {
         profile,
         corridorKm: corridor_km,
         excludeStationIds: failed_station_ids,
+        stationCatalog: station_catalog,
       });
       energySource = src;
       warnings.push(...evWarns);
@@ -192,6 +196,12 @@ export async function replanFleetAfterOutage(payload) {
         distance_km: best.distance_km,
         duration_min: best.duration_min,
         estimated_energy_kwh: best.estimated_energy_kwh,
+        conservative_energy_kwh: best.conservative_energy_kwh ?? best.estimated_energy_kwh,
+        energy_margin_kwh: best.energy_margin_kwh ?? 0,
+        prediction_source: best.prediction_source ?? energySource,
+        prediction_model: best.prediction_model ?? null,
+        within_training_range: best.within_training_range ?? true,
+        is_prediction_verified: best.is_prediction_verified ?? true,
         predicted_arrival_soc_pct: best.arrival_soc_without_charge_pct,
         needs_mandatory_charging: best.needs_mandatory_charging,
         needs_preventive_charging: best.needs_preventive_charging,
@@ -246,6 +256,9 @@ export async function replanFleetAfterOutage(payload) {
   let updatedSchedule = null;
   if (chargingJobs.length) {
     const lookup = ocmClient.getCachedStationsByIds([...new Set(neededStationIds)]);
+    for (const ch of station_catalog) {
+      if (ch?.id) lookup[ch.id] = ch;
+    }
     updatedSchedule = buildChargingSchedule(
       { jobs: chargingJobs, turnaround_buffer_min },
       lookup

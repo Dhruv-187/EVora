@@ -68,6 +68,7 @@ export async function evaluateCandidateRoutes({
   maxAlternatives = 3,
   corridorKm = 5.0,
   excludeStationIds = [],
+  stationCatalog = [],
 }) {
   const excluded = new Set(excludeStationIds);
   const estimator = getEnergyEstimator();
@@ -94,7 +95,6 @@ export async function evaluateCandidateRoutes({
   };
 
   const evaluations = [];
-  let resolvedEnergySource = "mathematical_fallback";
   for (const route of routes) {
     const energyEst = await estimator.estimateKwhAsync({
       vehicle,
@@ -103,9 +103,6 @@ export async function evaluateCandidateRoutes({
       payloadKg,
       trafficFactor,
     });
-    if (energyEst.source === "member3_ml") {
-      resolvedEnergySource = "member3_ml";
-    }
     warnings.push(...(energyEst.warnings || []));
 
     const alongRes = await analyzeRouteChargers(
@@ -117,6 +114,7 @@ export async function evaluateCandidateRoutes({
         max_backups_per_primary: 3,
         include_road_detours: true,
         profile,
+        station_catalog: stationCatalog,
       },
       { originResolved: origin, destinationResolved: destination }
     );
@@ -143,6 +141,9 @@ export async function evaluateCandidateRoutes({
     const feas = evaluateBatteryFeasibility({
       vehicle,
       energyKwh: energyEst.energyKwh,
+      conservativeEnergyKwh: energyEst.conservativeEnergyKwh,
+      withinTrainingRange: energyEst.withinTrainingRange,
+      sohPct: vehicle.soh_pct ?? null,
       hasReachableCharger: Boolean(primary),
     });
 
@@ -188,9 +189,11 @@ export async function evaluateCandidateRoutes({
       estimated_energy_kwh: energyEst.energyKwh,
       conservative_energy_kwh: energyEst.conservativeEnergyKwh,
       energy_margin_kwh: energyEst.energyMarginKwh,
-      prediction_source: energyEst.predictionSource,
-      provenance_label: energyEst.provenanceLabel,
+      prediction_source: energyEst.predictionSource || energyEst.source,
+      provenance_label: energyEst.provenanceLabel ?? null,
+      prediction_model: energyEst.model,
       within_training_range: energyEst.withinTrainingRange,
+      is_prediction_verified: feas.predictionVerified,
       arrival_soc_without_charge_pct: feas.arrivalSocWithoutChargePct,
       is_battery_feasible: feas.isBatteryFeasible,
       is_deadline_feasible: isDeadlineFeasible,
@@ -217,16 +220,14 @@ export async function evaluateCandidateRoutes({
     return a.total_trip_duration_min - b.total_trip_duration_min;
   });
 
-  if (resolvedEnergySource === "mathematical_fallback") {
-    warnings.push(
-      "Energy predictions use mathematical_fallback until Member 3's ML service is running."
-    );
-  }
+  const uniqueSources = [...new Set(evaluations.map((e) => e.prediction_source).filter(Boolean))];
+  const resolvedSource = evaluations[0]?.prediction_source ?? "mathematical_fallback";
 
   return {
     evaluations,
     recommendedRouteId: evaluations[0]?.route_id ?? null,
-    energySource: resolvedEnergySource,
+    energySource: resolvedSource,
+    energySourcesUsed: uniqueSources,
     warnings: [...new Set(warnings)],
   };
 }
