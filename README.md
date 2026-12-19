@@ -1,4 +1,4 @@
-# EV Fleet Optimization Platform — Member 3: ML & Battery Intelligence Engine
+# EV Fleet Optimization Platform —  ML & Battery Intelligence Engine
 
 Real-world EV dataset ingestion, exploratory data analysis (EDA), Random Forest & XGBoost energy consumption regression, remaining usable battery capacity calculation, multi-stop delivery SOC forecasting, recorded telemetry processing, and measured SOH monitoring.
 
