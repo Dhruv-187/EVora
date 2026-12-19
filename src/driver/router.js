@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { buildChargingSchedule } from "../administrator/services/scheduler.js";
+import { repositories } from "../shared/db/repositories.js";
 import { geocoder, GeocoderError } from "./shared-bridge.js";
 import { filterCompatibleConnectors } from "../shared/services/normalizer.js";
 import { ocmClient } from "../shared/services/ocmClient.js";
@@ -109,6 +110,9 @@ driverRouter.get("/chargers", async (req, res) => {
         "No live OCPI feed configured; operational_status reflects static OCM listing only."
       );
     }
+
+    // Persist fetched stations in background/best-effort
+    await repositories.chargers.upsertMany(filtered);
 
     return res.json({
       query: {
@@ -469,4 +473,60 @@ driverRouter.post("/routes/plan-with-charging", async (req, res) => {
   } catch (err) {
     return handleError(res, err);
   }
+});
+
+// ==================== Driver Persistence Endpoints (MongoDB) ====================
+
+driverRouter.get("/driver/orders", async (req, res) => {
+  const filter = req.query.vehicle_id ? { assigned_vehicle_id: String(req.query.vehicle_id) } : {};
+  const orders = await repositories.orders.list(filter);
+  return res.json({ count: orders.length, orders, storage: repositories.status() });
+});
+
+driverRouter.post("/driver/telemetry", async (req, res) => {
+  const body = req.body || {};
+  if (!body.vehicle_id) {
+    return res.status(422).json({ detail: "vehicle_id is required." });
+  }
+  const log = await repositories.telemetryLogs.record({
+    event_type: "driver_telemetry",
+    ...body,
+  });
+  const existing = await repositories.vehicles.getById(body.vehicle_id);
+  if (existing) {
+    await repositories.vehicles.upsert({
+      ...existing,
+      ...(body.soc_pct != null ? { soc_pct: Number(body.soc_pct) } : {}),
+      ...(body.soh_measured_pct != null ? { soh_measured_pct: Number(body.soh_measured_pct) } : {}),
+      ...(body.location ? { location: body.location } : {}),
+      ...(body.status ? { status: body.status } : {}),
+    });
+  }
+  return res.status(201).json({ telemetry: log, storage: repositories.status() });
+});
+
+driverRouter.post("/driver/incidents", async (req, res) => {
+  const body = req.body || {};
+  if (!body.title && !body.type) {
+    return res.status(422).json({ detail: "title or type is required." });
+  }
+  const incident = await repositories.incidents.create(body);
+  if (body.station_id) {
+    await repositories.chargers.recordDriverReport(body.station_id, {
+      status: body.charger_status || "unavailable",
+      note: body.note || body.title || null,
+      queue_min: body.queue_min ?? null,
+      driver_id: body.driver_id || null,
+    });
+  }
+  return res.status(201).json({ incident, storage: repositories.status() });
+});
+
+driverRouter.post("/chargers/:stationId/report", async (req, res) => {
+  const body = req.body || {};
+  if (!body.status) {
+    return res.status(422).json({ detail: "status is required (e.g. unavailable, queue_delay, working)." });
+  }
+  const updated = await repositories.chargers.recordDriverReport(req.params.stationId, body);
+  return res.json({ charger: updated, storage: repositories.status() });
 });

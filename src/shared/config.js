@@ -59,4 +59,9 @@ export const settings = {
   mlEnabled: toBool(process.env.ML_ENABLED, true),
   mlAdvancedMode: toBool(process.env.ML_ADVANCED_MODE, true),
   mlTimeoutMs: toNum(process.env.ML_TIMEOUT_SEC, 5) * 1000,
+
+  // MongoDB persistence
+  mongodbUri: (process.env.MONGODB_URI || "mongodb://127.0.0.1:27017").trim(),
+  mongodbDbName: (process.env.MONGODB_DB_NAME || "voltroute").trim(),
+  mongodbConnectTimeoutMs: toNum(process.env.MONGODB_TIMEOUT_SEC, 3) * 1000,
 };

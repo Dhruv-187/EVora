@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { settings } from "../shared/config.js";
+import { repositories } from "../shared/db/repositories.js";
 import { callMlService } from "../shared/services/energyAdapter.js";
 import { geocoder, GeocoderError } from "../shared/services/geocoder.js";
 import { ocmClient } from "../shared/services/ocmClient.js";
@@ -16,7 +17,7 @@ function handleError(res, err) {
 }
 
 // POST /charging/schedule
-administratorRouter.post("/charging/schedule", (req, res) => {
+administratorRouter.post("/charging/schedule", async (req, res) => {
   try {
     const payload = req.body || {};
     if (!Array.isArray(payload.jobs) || !payload.jobs.length) {
@@ -36,7 +37,9 @@ administratorRouter.post("/charging/schedule", (req, res) => {
     if (missingIds.length) {
       Object.assign(stationLookup, ocmClient.getCachedStationsByIds(missingIds));
     }
-    return res.json(buildChargingSchedule(payload, stationLookup));
+    const result = buildChargingSchedule(payload, stationLookup);
+    await repositories.chargingSchedules.save(result, "standalone");
+    return res.json(result);
   } catch (err) {
     return handleError(res, err);
   }
@@ -89,7 +92,12 @@ administratorRouter.post("/routes/reliability", async (req, res) => {
 // POST /fleet/optimize
 administratorRouter.post("/fleet/optimize", async (req, res) => {
   try {
-    const result = await optimizeFleet(req.body || {});
+    const payload = req.body || {};
+    const result = await optimizeFleet(payload);
+    await repositories.fleetPlans.save("optimize", payload, result);
+    if (result.charging_schedule) {
+      await repositories.chargingSchedules.save(result.charging_schedule, "fleet_optimize");
+    }
     return res.json(result);
   } catch (err) {
     return handleError(res, err);
@@ -99,7 +107,9 @@ administratorRouter.post("/fleet/optimize", async (req, res) => {
 // POST /resilience/simulate
 administratorRouter.post("/resilience/simulate", async (req, res) => {
   try {
-    const result = await simulateOutage(req.body || {});
+    const payload = req.body || {};
+    const result = await simulateOutage(payload);
+    await repositories.fleetPlans.save("simulate_outage", payload, result);
     return res.json(result);
   } catch (err) {
     return handleError(res, err);
@@ -109,11 +119,97 @@ administratorRouter.post("/resilience/simulate", async (req, res) => {
 // POST /fleet/replan
 administratorRouter.post("/fleet/replan", async (req, res) => {
   try {
-    const result = await replanFleetAfterOutage(req.body || {});
+    const payload = req.body || {};
+    const result = await replanFleetAfterOutage(payload);
+    await repositories.fleetPlans.save("replan", payload, result);
+    if (result.updated_charging_schedule) {
+      await repositories.chargingSchedules.save(result.updated_charging_schedule, "fleet_replan");
+    }
     return res.json(result);
   } catch (err) {
     return handleError(res, err);
   }
+});
+
+// ==================== MongoDB Persistence: Fleet, Orders, Plans & Incidents ====================
+
+administratorRouter.get("/vehicles", async (_req, res) => {
+  const vehicles = await repositories.vehicles.list();
+  return res.json({ count: vehicles.length, vehicles, storage: repositories.status() });
+});
+
+administratorRouter.post("/vehicles", async (req, res) => {
+  const v = req.body || {};
+  if (!v.vehicle_id) return res.status(422).json({ detail: "vehicle_id is required." });
+  const saved = await repositories.vehicles.upsert(v);
+  return res.status(201).json({ vehicle: saved, storage: repositories.status() });
+});
+
+administratorRouter.delete("/vehicles/:vehicleId", async (req, res) => {
+  const out = await repositories.vehicles.remove(req.params.vehicleId);
+  return res.json({ deleted: out.deletedCount > 0, vehicle_id: req.params.vehicleId });
+});
+
+administratorRouter.get("/orders", async (req, res) => {
+  const filter = req.query.vehicle_id ? { assigned_vehicle_id: String(req.query.vehicle_id) } : {};
+  const orders = await repositories.orders.list(filter);
+  return res.json({ count: orders.length, orders, storage: repositories.status() });
+});
+
+administratorRouter.post("/orders", async (req, res) => {
+  const o = req.body || {};
+  if (!o.order_id) return res.status(422).json({ detail: "order_id is required." });
+  const saved = await repositories.orders.upsert(o);
+  return res.status(201).json({ order: saved, storage: repositories.status() });
+});
+
+administratorRouter.delete("/orders/:orderId", async (req, res) => {
+  const out = await repositories.orders.remove(req.params.orderId);
+  return res.json({ deleted: out.deletedCount > 0, order_id: req.params.orderId });
+});
+
+administratorRouter.get("/fleet/plans", async (req, res) => {
+  const limit = Math.min(Math.max(parseInt(String(req.query.limit || "25"), 10) || 25, 1), 100);
+  const plans = await repositories.fleetPlans.list(limit);
+  return res.json({ count: plans.length, plans, storage: repositories.status() });
+});
+
+administratorRouter.get("/charging/schedules", async (req, res) => {
+  const limit = Math.min(Math.max(parseInt(String(req.query.limit || "25"), 10) || 25, 1), 100);
+  const schedules = await repositories.chargingSchedules.list(limit);
+  return res.json({ count: schedules.length, schedules, storage: repositories.status() });
+});
+
+administratorRouter.get("/incidents", async (req, res) => {
+  const filter = req.query.status ? { status: String(req.query.status) } : {};
+  const incidents = await repositories.incidents.list(filter);
+  return res.json({ count: incidents.length, incidents, storage: repositories.status() });
+});
+
+administratorRouter.patch("/incidents/:incidentId", async (req, res) => {
+  const { status = "resolved", resolution_note = null } = req.body || {};
+  const updated = await repositories.incidents.updateStatus(
+    req.params.incidentId,
+    status,
+    resolution_note
+  );
+  if (!updated) return res.status(404).json({ detail: "Incident not found." });
+  return res.json({ incident: updated, storage: repositories.status() });
+});
+
+administratorRouter.get("/telemetry", async (_req, res) => {
+  const logs = await repositories.telemetryLogs.listByVehicle(null, 100);
+  return res.json({ count: logs.length, telemetry: logs, storage: repositories.status() });
+});
+
+administratorRouter.get("/telemetry/:vehicleId", async (req, res) => {
+  const logs = await repositories.telemetryLogs.listByVehicle(req.params.vehicleId, 50);
+  return res.json({
+    vehicle_id: req.params.vehicleId,
+    count: logs.length,
+    telemetry: logs,
+    storage: repositories.status(),
+  });
 });
 
 // ==================== Member 3: EVora Advanced ML Bridge ====================
@@ -186,9 +282,15 @@ administratorRouter.post("/fleet/tco/evaluate", (req, res) =>
 );
 
 // POST /vehicle-adaptation/update
-administratorRouter.post("/vehicle-adaptation/update", (req, res) =>
-  proxyMlPost("/vehicle-adaptation/update", req.body || {}, res)
-);
+administratorRouter.post("/vehicle-adaptation/update", async (req, res) => {
+  const body = req.body || {};
+  await repositories.telemetryLogs.record({
+    vehicle_id: body.vehicle_id || "EV-FLEET-01",
+    event_type: "completed_trip_adaptation",
+    ...body,
+  });
+  return proxyMlPost("/vehicle-adaptation/update", body, res);
+});
 
 // POST /battery/analyze (proxies ML service, or falls back to local capacity calculation)
 administratorRouter.post("/battery/analyze", async (req, res) => {

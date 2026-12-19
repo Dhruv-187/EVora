@@ -3,6 +3,7 @@ import express from "express";
 import { administratorRouter } from "./administrator/router.js";
 import { driverRouter } from "./driver/router.js";
 import { settings } from "./shared/config.js";
+import { getDbStatus } from "./shared/db/mongo.js";
 
 export function createApp() {
   const app = express();
@@ -43,7 +44,12 @@ export function createApp() {
       status: "ok",
       service: "voltroute-api-node",
       version: settings.appVersion,
+      database: getDbStatus(),
     });
+  });
+
+  app.get("/db/health", (_req, res) => {
+    res.json(getDbStatus());
   });
 
   app.use(administratorRouter);
