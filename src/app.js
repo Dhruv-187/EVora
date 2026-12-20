@@ -1,6 +1,7 @@
 import cors from "cors";
 import express from "express";
 import { administratorRouter } from "./administrator/router.js";
+import { analyticsRouter } from "./analytics/router.js";
 import { driverRouter } from "./driver/router.js";
 import { settings } from "./shared/config.js";
 
@@ -50,6 +51,12 @@ export function createApp() {
         "POST /chargers/incidents/:eventId/resolve",
         "POST /chargers/incidents/reset",
       ],
+      analytics_endpoints: [
+        "GET /analytics/prediction-accuracy",
+        "GET /analytics/fleet-summary",
+        "GET /analytics/charging-timeline",
+        "GET /analytics/cost-comparison",
+      ],
     });
   });
 
@@ -63,6 +70,7 @@ export function createApp() {
 
   app.use(administratorRouter);
   app.use(driverRouter);
+  app.use(analyticsRouter);
 
   app.use((_req, res) => {
     res.status(404).json({ detail: "Not found" });

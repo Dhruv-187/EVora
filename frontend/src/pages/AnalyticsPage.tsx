@@ -21,6 +21,7 @@ import {
   type FleetTcoApiResponse,
 } from "../api/optimization";
 import { getCommercialEnergyHistory, getCommercialSummary } from "../api/telemetry";
+import { PastTripsAnalyticsSection } from "../components/analytics/PastTripsAnalyticsSection";
 import { ProvenanceBadge } from "../components/ProvenanceBadge";
 import { useAppState } from "../context/AppStateContext";
 
@@ -36,6 +37,7 @@ export function AnalyticsPage() {
     setRoleMode,
   } = useAppState();
 
+  const [activeTab, setActiveTab] = useState<"trips" | "live">("trips");
   const [showHistorical, setShowHistorical] = useState(false);
   const [truckASummary, setTruckASummary] = useState<any>(null);
   const [truckAIntervals, setTruckAIntervals] = useState<any[]>([]);
@@ -170,7 +172,7 @@ export function AnalyticsPage() {
             Analytics &amp; Business Impact
           </h1>
           <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
-            Energy performance across the optimized dispatch batch, active outage recovery impact, and ML model metrics
+            Previous-trip prediction accuracy, fleet operations, dispatch batch energy, and ML validation
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -193,6 +195,37 @@ export function AnalyticsPage() {
           </button>
         </div>
       </div>
+
+      {/* Sub-tabs keeping previous-trip analytics at top while preserving all live batch & hybrid ML sections */}
+      <div className="flex flex-wrap gap-1 border-b border-[var(--border-subtle)]">
+        <button
+          type="button"
+          onClick={() => setActiveTab("trips")}
+          className={`px-4 py-2 text-[13px] font-semibold transition-colors ${
+            activeTab === "trips"
+              ? "border-b-2 border-[var(--brand-action)] text-[var(--brand-action)]"
+              : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          }`}
+        >
+          Past Trips &amp; Operations Analytics
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("live")}
+          className={`px-4 py-2 text-[13px] font-semibold transition-colors ${
+            activeTab === "live"
+              ? "border-b-2 border-[var(--brand-action)] text-[var(--brand-action)]"
+              : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          }`}
+        >
+          Live Batch &amp; Recovery Impact
+        </button>
+      </div>
+
+      {activeTab === "trips" ? (
+        <PastTripsAnalyticsSection />
+      ) : (
+        <>
 
       {/* SECTION 1: Energy Performance (Strictly Tied to Actual Optimized Assignments + Charging Plan) */}
       <section className="space-y-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4">
@@ -602,6 +635,8 @@ export function AnalyticsPage() {
           )}
         </div>
       </section>
+        </>
+      )}
     </div>
   );
 }
