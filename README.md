@@ -1,4 +1,4 @@
-# EVora — Integrated EV Fleet Optimization, Continuity & Hybrid ML Platform
+# EVora - Integrated EV Fleet Optimization, Continuity & Hybrid ML Platform
 
 Local full-stack integration combining:
 - **Operations & Routing Backend (`feature/backend-updates`)** — Node.js + Express (`src/server.js`, port `8002`)
