@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/api/ops/:path*",
+      "destination": "https://evora-backend-az3y.onrender.com/:path*"
+    },
+    {
+      "source": "/api/ml/:path*",
+      "destination": "https://evora-ll7b.onrender.com/:path*"
+    },
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

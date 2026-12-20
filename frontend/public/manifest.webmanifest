@@ -1,0 +1,17 @@
+{
+  "name": "EVora — EV Fleet Mobility & Continuity",
+  "short_name": "EVora",
+  "description": "Intelligent EV fleet scheduling, charging orchestration, and delivery continuity platform.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F3F5F7",
+  "theme_color": "#0F1F2B",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

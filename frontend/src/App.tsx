@@ -4,7 +4,12 @@ import { AppShell } from "./components/AppShell";
 import { OperationalModals } from "./components/OperationalModals";
 import { VehicleInspectionDrawer } from "./components/VehicleInspectionDrawer";
 import { AppStateProvider, useAppState } from "./context/AppStateContext";
+import { useIsMobileViewport } from "./mobile/useIsMobileViewport";
 import { CommandCenterPage } from "./pages/CommandCenterPage";
+
+const MobileApp = lazy(() =>
+  import("./mobile/MobileApp").then((m) => ({ default: m.MobileApp }))
+);
 
 const AnalyticsPage = lazy(() =>
   import("./pages/AnalyticsPage").then((m) => ({ default: m.AnalyticsPage }))
@@ -41,6 +46,15 @@ function RouteFallback() {
 
 function AppContent() {
   const { roleMode } = useAppState();
+  const isMobile = useIsMobileViewport();
+
+  if (isMobile) {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <MobileApp />
+      </Suspense>
+    );
+  }
 
   if (roleMode === "driver") {
     return (
