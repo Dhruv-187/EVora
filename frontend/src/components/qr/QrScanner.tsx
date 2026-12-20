@@ -49,8 +49,16 @@ export function QrScanner({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [manualValue, setManualValue] = useState("");
+  const [prevResetToken, setPrevResetToken] = useState(resetToken);
 
-  const stopCamera = useCallback(() => {
+  if (resetToken !== prevResetToken) {
+    setPrevResetToken(resetToken);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    setCameraActive(false);
+  }
+
+  const stopCameraTracksOnly = useCallback(() => {
     scanSessionRef.current += 1;
     if (rafRef.current !== null) {
       window.cancelAnimationFrame(rafRef.current);
@@ -65,20 +73,18 @@ export function QrScanner({
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
-    setCameraActive(false);
   }, []);
+
+  const stopCamera = useCallback(() => {
+    stopCameraTracksOnly();
+    setCameraActive(false);
+  }, [stopCameraTracksOnly]);
 
   useEffect(() => {
     return () => {
-      stopCamera();
+      stopCameraTracksOnly();
     };
-  }, [stopCamera]);
-
-  useEffect(() => {
-    stopCamera();
-    setErrorMessage(null);
-    setStatusMessage(null);
-  }, [resetToken, stopCamera]);
+  }, [resetToken, stopCameraTracksOnly]);
 
   const handleDecodedString = useCallback(
     (rawText: string, method: QrScanSourceMethod) => {

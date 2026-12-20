@@ -445,6 +445,22 @@ function MapFitController({ points, fitKey }: { points?: [number, number][]; fit
   return null;
 }
 
+function MapResizeController() {
+  const map = useMap();
+  useEffect(() => {
+    const container = map.getContainer();
+    const refresh = () => map.invalidateSize({ animate: false });
+    const t = window.setTimeout(refresh, 140);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(refresh) : null;
+    ro?.observe(container);
+    return () => {
+      window.clearTimeout(t);
+      ro?.disconnect();
+    };
+  }, [map]);
+  return null;
+}
+
 function FollowVehicleController({
   position,
   follow,
@@ -460,7 +476,7 @@ function FollowVehicleController({
     if (now - lastPanRef.current < 160) return;
     lastPanRef.current = now;
     map.panTo([position.lat, position.lon], { animate: true, duration: 0.25, noMoveStart: true });
-  }, [map, position?.lat, position?.lon, follow]);
+  }, [map, position, follow]);
   return null;
 }
 
@@ -580,19 +596,87 @@ export function NagpurMap({
   const [showFleetLayer, setShowFleetLayer] = useState(true);
   const [showChargersLayer, setShowChargersLayer] = useState(true);
   const [expandAllStations, setExpandAllStations] = useState(defaultShowAllStations);
+  const [prevDefaultShowAll, setPrevDefaultShowAll] = useState(defaultShowAllStations);
   const [showRouteLayer, setShowRouteLayer] = useState(true);
   const [showIncidentsLayer, setShowIncidentsLayer] = useState(true);
   const [mapStyle, setMapStyle] = useState<MapStyleMode>(darkMode ? "dark" : "street");
+  const [prevDarkMode, setPrevDarkMode] = useState(darkMode);
   const [styleMenuOpen, setStyleMenuOpen] = useState(false);
+  const [layersMenuOpen, setLayersMenuOpen] = useState(false);
   const [tileOffline, setTileOffline] = useState(false);
+  const styleMenuRef = useRef<HTMLDivElement | null>(null);
+  const layersMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    if (!styleMenuOpen && !layersMenuOpen) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (styleMenuOpen && styleMenuRef.current && !styleMenuRef.current.contains(target)) {
+        setStyleMenuOpen(false);
+      }
+      if (layersMenuOpen && layersMenuRef.current && !layersMenuRef.current.contains(target)) {
+        setLayersMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setStyleMenuOpen(false);
+        setLayersMenuOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [styleMenuOpen, layersMenuOpen]);
+
+  const mapLayerItems = [
+    {
+      id: "fleet",
+      label: "Fleet",
+      checked: showFleetLayer,
+      toggle: () => setShowFleetLayer((x) => !x),
+    },
+    {
+      id: "chargers",
+      label: "Chargers",
+      checked: showChargersLayer,
+      toggle: () => setShowChargersLayer((x) => !x),
+    },
+    {
+      id: "all-pins",
+      label: "All Pins",
+      checked: expandAllStations,
+      toggle: () => setExpandAllStations((x) => !x),
+    },
+    {
+      id: "route",
+      label: "Route",
+      checked: showRouteLayer,
+      toggle: () => setShowRouteLayer((x) => !x),
+    },
+    {
+      id: "incidents",
+      label: "Incidents",
+      checked: showIncidentsLayer,
+      toggle: () => setShowIncidentsLayer((x) => !x),
+    },
+  ];
+  const activeLayerCount = mapLayerItems.filter((item) => item.checked).length;
+
+  if (prevDefaultShowAll !== defaultShowAllStations) {
+    setPrevDefaultShowAll(defaultShowAllStations);
     setExpandAllStations(defaultShowAllStations);
-  }, [defaultShowAllStations]);
+  }
 
-  useEffect(() => {
-    setMapStyle((prev) => (prev === "satellite" ? prev : darkMode ? "dark" : "street"));
-  }, [darkMode]);
+  if (prevDarkMode !== darkMode) {
+    setPrevDarkMode(darkMode);
+    if (mapStyle !== "satellite" && mapStyle !== "terrain") {
+      setMapStyle(darkMode ? "dark" : "street");
+    }
+  }
 
   const prefersReducedMotion =
     typeof window !== "undefined" &&
@@ -649,16 +733,19 @@ export function NagpurMap({
   return (
     <div className="space-y-1.5">
       <div
-        className={`relative w-full overflow-hidden rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] ${activeTile.cssClass} ${heightClassName}`}
+        className={`relative isolate z-0 w-full overflow-hidden rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] ${activeTile.cssClass} ${heightClassName}`}
       >
         {/* Single Compact Map Style Tab + Dropdown Menu (Street | Dark Ops | Satellite | Terrain) */}
-        <div className="absolute left-12 top-2 z-[500]">
+        <div ref={styleMenuRef} className="absolute left-12 top-2 z-[500]">
           <button
             type="button"
-            onClick={() => setStyleMenuOpen((o) => !o)}
+            onClick={() => {
+              setLayersMenuOpen(false);
+              setStyleMenuOpen((o) => !o);
+            }}
             aria-haspopup="listbox"
             aria-expanded={styleMenuOpen}
-            className="inline-flex items-center gap-1.5 rounded-[7px] border border-[var(--border-subtle)] bg-white/95 px-2.5 py-1.5 text-[11px] font-semibold text-[#0f172a] shadow-sm backdrop-blur-sm hover:bg-white"
+            className="inline-flex min-h-[34px] items-center gap-1 rounded-[7px] border border-[var(--border-subtle)] bg-white/95 px-2 py-1 text-[10.5px] font-semibold text-[#0f172a] shadow-sm backdrop-blur-sm hover:bg-white sm:min-h-[30px] sm:gap-1.5 sm:px-2.5 sm:text-[11px]"
           >
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#08776d" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <polygon points="12 2 2 7 12 12 22 7 12 2" />
@@ -694,7 +781,7 @@ export function NagpurMap({
             <div
               role="listbox"
               aria-label="Map style options"
-              className="mt-1 min-w-[128px] overflow-hidden rounded-[8px] border border-[var(--border-subtle)] bg-white/98 p-1 text-[11px] font-semibold shadow-lg backdrop-blur-sm"
+              className="absolute left-0 top-full mt-1 min-w-[128px] overflow-hidden rounded-[8px] border border-[var(--border-subtle)] bg-white/98 p-1 text-[11px] font-semibold shadow-lg backdrop-blur-sm"
             >
               {(
                 [
@@ -731,36 +818,117 @@ export function NagpurMap({
           )}
         </div>
 
-        {/* Top-Right Map Layer Controls */}
+        {/* Single Compact Map Layers Dropdown (multi-select checkboxes, mobile-safe & click-outside dismissible) */}
         <div
+          ref={layersMenuRef}
           aria-label="Map layer controls"
-          className="absolute right-2 top-2 z-[500] flex flex-wrap gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-white/95 p-1 text-[11px] font-semibold shadow-sm backdrop-blur-sm"
+          className="absolute right-2 top-2 z-[500]"
         >
-          {[
-            { label: "Fleet", active: showFleetLayer, toggle: () => setShowFleetLayer((x) => !x) },
-            { label: "Chargers", active: showChargersLayer, toggle: () => setShowChargersLayer((x) => !x) },
-            {
-              label: expandAllStations ? "All Pins" : "Clustered",
-              active: expandAllStations,
-              toggle: () => setExpandAllStations((x) => !x),
-            },
-            { label: "Route", active: showRouteLayer, toggle: () => setShowRouteLayer((x) => !x) },
-            { label: "Incidents", active: showIncidentsLayer, toggle: () => setShowIncidentsLayer((x) => !x) },
-          ].map((l) => (
-            <button
-              key={l.label}
-              type="button"
-              onClick={l.toggle}
-              aria-pressed={l.active}
-              className={`rounded-[5px] px-2 py-1 transition-colors ${
-                l.active
-                  ? "bg-[var(--brand-action)] text-white"
-                  : "bg-[var(--surface-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          <button
+            type="button"
+            onClick={() => {
+              setStyleMenuOpen(false);
+              setLayersMenuOpen((o) => !o);
+            }}
+            aria-haspopup="menu"
+            aria-expanded={layersMenuOpen}
+            className={`inline-flex min-h-[34px] items-center gap-1 rounded-[7px] border px-2 py-1 text-[10.5px] font-semibold shadow-sm backdrop-blur-sm transition-colors sm:min-h-[30px] sm:gap-1.5 sm:px-2.5 sm:text-[11px] ${
+              layersMenuOpen
+                ? "border-[var(--brand-action)] bg-[var(--brand-action)] text-white"
+                : "border-[var(--border-subtle)] bg-white/95 text-[#0f172a] hover:border-[var(--brand-action)] hover:bg-white"
+            }`}
+          >
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke={layersMenuOpen ? "#ffffff" : "#087f7b"}
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <line x1="4" y1="6" x2="20" y2="6" />
+              <line x1="4" y1="12" x2="20" y2="12" />
+              <line x1="4" y1="18" x2="20" y2="18" />
+              <circle cx="9" cy="6" r="2" fill={layersMenuOpen ? "#087f7b" : "#ffffff"} />
+              <circle cx="15" cy="12" r="2" fill={layersMenuOpen ? "#087f7b" : "#ffffff"} />
+              <circle cx="10" cy="18" r="2" fill={layersMenuOpen ? "#087f7b" : "#ffffff"} />
+            </svg>
+            <span className="whitespace-nowrap">Map Layers</span>
+            <span
+              className={`rounded-full px-1 py-0.2 text-[9.5px] font-bold tabular-nums sm:px-1.5 sm:text-[10px] ${
+                layersMenuOpen
+                  ? "bg-white/20 text-white"
+                  : "bg-[var(--brand-selected)] text-[var(--brand-action)]"
               }`}
             >
-              {l.label}
-            </button>
-          ))}
+              {activeLayerCount}/5
+            </span>
+            <svg
+              width="11"
+              height="11"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              style={{
+                transform: layersMenuOpen ? "rotate(180deg)" : "none",
+                transition: "transform 150ms",
+              }}
+              aria-hidden="true"
+            >
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </button>
+
+          {layersMenuOpen && (
+            <div
+              role="menu"
+              aria-label="Map layer visibility options"
+              className="absolute right-0 top-full mt-1.5 w-[198px] max-w-[calc(100vw-32px)] overflow-hidden rounded-[8px] border border-[var(--border-subtle)] bg-white/98 p-1.5 text-[12px] shadow-lg backdrop-blur-sm"
+            >
+              <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
+                Visible Map Layers
+              </div>
+              <div className="space-y-0.5">
+                {mapLayerItems.map((item) => (
+                  <label
+                    key={item.id}
+                    role="menuitemcheckbox"
+                    aria-checked={item.checked}
+                    className={`flex min-h-[38px] cursor-pointer items-center justify-between gap-2 rounded-[6px] px-2.5 py-1.5 font-medium transition-colors select-none sm:min-h-[32px] ${
+                      item.checked
+                        ? "bg-[var(--brand-selected)] text-[var(--text-primary)]"
+                        : "text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={item.checked}
+                        onChange={item.toggle}
+                        className="h-4 w-4 rounded border-[var(--border-strong)] accent-[#087f7b] cursor-pointer"
+                      />
+                      <span className={item.checked ? "font-semibold text-[var(--brand-pressed)]" : ""}>
+                        {item.label}
+                      </span>
+                    </span>
+                    <span
+                      className={`text-[10px] font-semibold ${
+                        item.checked ? "text-[var(--brand-action)]" : "text-[var(--text-muted)]"
+                      }`}
+                    >
+                      {item.checked ? "On" : "Off"}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <MapContainer
@@ -779,9 +947,13 @@ export function NagpurMap({
           />
           <MapEventsTracker
             onZoom={setZoom}
-            onMapClick={() => setStyleMenuOpen(false)}
+            onMapClick={() => {
+              setStyleMenuOpen(false);
+              setLayersMenuOpen(false);
+            }}
             onUserInteract={onUserMapInteract}
           />
+          <MapResizeController />
           <MapFitController points={fitBoundsPoints} fitKey={fitBoundsKey} />
           <FollowVehicleController
             position={
@@ -1161,7 +1333,7 @@ export function NagpurMap({
         )}
 
         {/* Bottom-Left Compact Real-World Map Legend */}
-        <div className="pointer-events-none absolute bottom-2 left-2 z-[450] hidden flex-wrap items-center gap-2.5 rounded-[7px] border border-slate-200/80 bg-white/92 px-2.5 py-1 text-[10px] font-semibold text-slate-700 shadow-sm backdrop-blur-sm sm:flex">
+        <div className="pointer-events-none absolute bottom-2 left-2 z-[450] hidden max-w-[calc(100%-220px)] flex-wrap items-center gap-2 rounded-[7px] border border-slate-200/80 bg-white/92 px-2.5 py-1 text-[10px] font-semibold text-slate-700 shadow-sm backdrop-blur-sm sm:flex">
           <span className="inline-flex items-center gap-1">
             <span className="h-2.5 w-2.5 rounded-full bg-[#08776d]" /> EV Moving
           </span>

@@ -22,7 +22,7 @@ class EVoraExpressEnergyAdapter:
 
     def __init__(
         self,
-        base_url: str = "http://127.0.0.1:8000",
+        base_url: str = "http://127.0.0.1:8003",
         http_client: Optional[Any] = None,
         fallback_kwh_per_km: float = 0.21,
     ) -> None:

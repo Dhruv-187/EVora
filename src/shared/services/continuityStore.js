@@ -210,3 +210,44 @@ export function resetContinuityState() {
   save();
   return getContinuityState();
 }
+
+export function getProtectedVehicleLocks() {
+  load();
+  const locks = {};
+  const cs = state.custody_state;
+  const plan = state.approved_plan;
+  const manifest = state.manifest_assignments || {};
+
+  if (cs === "approved" || cs === "released") {
+    locks["EV-07"] = {
+      vehicle_id: "EV-07",
+      reason: "pending_custody",
+      order_id: "#1024",
+      detail:
+        "Cannot reassign EV-07 while an EVora Continuity recovery plan or pending parcel custody transfer is active.",
+    };
+    if (plan === "relay") {
+      locks["EV-12"] = {
+        vehicle_id: "EV-12",
+        reason: "pending_custody",
+        order_id: "#1024",
+        detail:
+          "Cannot reassign EV-12 while EVora Continuity parcel relay custody acceptance is pending.",
+      };
+    }
+  }
+
+  for (const [vehicleId, entry] of Object.entries(manifest)) {
+    const ordersList = Array.isArray(entry?.orders) ? entry.orders : [];
+    if (ordersList.includes("#1024") && !locks[vehicleId]) {
+      locks[vehicleId] = {
+        vehicle_id: vehicleId,
+        reason: "active_delivery",
+        order_id: "#1024",
+        detail: `Cannot reassign ${vehicleId} while Priority Order #1024 is active. Complete delivery or EVora Continuity custody transfer first.`,
+      };
+    }
+  }
+
+  return locks;
+}

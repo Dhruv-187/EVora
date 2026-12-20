@@ -33,7 +33,7 @@ export const CONTINUITY_SCENARIO_FACTS = {
   senderStartSocPct: 31,
   senderCargoType: "Ordinary sealed cargo (non-cold-chain, non-hazardous)",
   receiverId: "EV-12" as const,
-  receiverDriver: "Sneha Patil",
+  receiverDriver: "Vikram Deshmukh",
   receiverExistingCargoKg: 180,
   receiverMaxPayloadKg: 500,
   chargerPowerKw: 10,

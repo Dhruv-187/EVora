@@ -71,6 +71,27 @@ const FEASIBILITY_CASES = [
   },
 ];
 
+function computeLiveFieldError(
+  raw: string,
+  rule: { label: string; min?: number; max?: number; integer?: boolean }
+): string {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === "-" || trimmed === "." || trimmed === "-.") {
+    return "";
+  }
+  const res = validateNumericField(raw, rule);
+  return res.valid ? "" : res.error;
+}
+
+const BATTERY_RULES = {
+  cap: { label: "Battery capacity", min: 5, max: 1000 },
+  soc: { label: "Current SOC", min: 0, max: 100 },
+  soh: { label: "Assumed SOH", min: 20, max: 100 },
+  res: { label: "Minimum reserve", min: 0, max: 95 },
+  dist: { label: "Route distance", min: 0.5, max: 2000 },
+  dur: { label: "Route duration", min: 1, max: 2000 },
+} as const;
+
 export function FleetPage() {
   const {
     vehicles,
@@ -150,18 +171,56 @@ export function FleetPage() {
     return base;
   }, [vehicles, registryFilter, sortSocAsc]);
 
-  // Derived preview capacity safely computed from current string inputs when valid
-  const parsedPreview = useMemo(() => {
-    const cap = Number(capStr) || 0;
-    const soc = Number(socStr) || 0;
-    const soh = Number(sohStr) || 0;
-    const res = Number(reserveStr) || 0;
-    const effCap = Number(((cap * soh) / 100).toFixed(2));
-    const currKwh = Number(((effCap * soc) / 100).toFixed(2));
-    const resKwh = Number(((effCap * res) / 100).toFixed(2));
+  // Derived preview capacity strictly bounded to valid numeric ranges (never renders >100% or negative)
+  const [committedGauge, setCommittedGauge] = useState({
+    cap: 24,
+    soc: 31,
+    soh: 90,
+    res: 10,
+    effCap: 21.6,
+    currKwh: 6.7,
+    resKwh: 2.16,
+    availKwh: 4.54,
+  });
+
+  const syncGaugeFromStrings = (
+    cStr: string,
+    sStr: string,
+    hStr: string,
+    rStr: string
+  ) => {
+    const vCap = validateNumericField(cStr, BATTERY_RULES.cap);
+    const vSoc = validateNumericField(sStr, BATTERY_RULES.soc);
+    const vSoh = validateNumericField(hStr, BATTERY_RULES.soh);
+    const vRes = validateNumericField(rStr, BATTERY_RULES.res);
+    if (!vCap.valid || !vSoc.valid || !vSoh.valid || !vRes.valid) return;
+    if (vSoc.value < vRes.value) return;
+    const effCap = Number(((vCap.value * vSoh.value) / 100).toFixed(2));
+    const currKwh = Number(((effCap * vSoc.value) / 100).toFixed(2));
+    const resKwh = Number(((effCap * vRes.value) / 100).toFixed(2));
     const availKwh = Number(Math.max(0, currKwh - resKwh).toFixed(2));
-    return { cap, soc, soh, res, effCap, currKwh, resKwh, availKwh };
+    setCommittedGauge({
+      cap: vCap.value,
+      soc: vSoc.value,
+      soh: vSoh.value,
+      res: vRes.value,
+      effCap,
+      currKwh,
+      resKwh,
+      availKwh,
+    });
+  };
+
+  const hasGaugeInputIssue = useMemo(() => {
+    const vCap = validateNumericField(capStr, BATTERY_RULES.cap);
+    const vSoc = validateNumericField(socStr, BATTERY_RULES.soc);
+    const vSoh = validateNumericField(sohStr, BATTERY_RULES.soh);
+    const vRes = validateNumericField(reserveStr, BATTERY_RULES.res);
+    if (!vCap.valid || !vSoc.valid || !vSoh.valid || !vRes.valid) return true;
+    return vSoc.value < vRes.value;
   }, [capStr, socStr, sohStr, reserveStr]);
+
+  const parsedPreview = committedGauge;
 
   const executeBatteryAnalysis = async (overrideStrings?: {
     soc?: string;
@@ -184,17 +243,23 @@ export function FleetPage() {
       if (overrideStrings.soh) setSohStr(overrideStrings.soh);
       if (overrideStrings.distance) setDistStr(overrideStrings.distance);
       if (overrideStrings.duration) setDurStr(overrideStrings.duration);
+      syncGaugeFromStrings(
+        rawCap,
+        overrideStrings.soc ?? socStr,
+        overrideStrings.soh ?? sohStr,
+        rawRes
+      );
       setLastPresetName(overrideStrings.presetLabel);
     } else {
       setLastPresetName(null);
     }
 
-    const vCap = validateNumericField(rawCap, { label: "Battery capacity", min: 5, max: 1000 });
-    const vSoc = validateNumericField(rawSoc, { label: "Current SOC", min: 0, max: 100 });
-    const vSoh = validateNumericField(rawSoh, { label: "Assumed SOH", min: 20, max: 100 });
-    const vRes = validateNumericField(rawRes, { label: "Minimum reserve", min: 0, max: 95 });
-    const vDist = validateNumericField(rawDist, { label: "Route distance", min: 0.5, max: 2000 });
-    const vDur = validateNumericField(rawDur, { label: "Route duration", min: 1, max: 2000 });
+    const vCap = validateNumericField(rawCap, BATTERY_RULES.cap);
+    const vSoc = validateNumericField(rawSoc, BATTERY_RULES.soc);
+    const vSoh = validateNumericField(rawSoh, BATTERY_RULES.soh);
+    const vRes = validateNumericField(rawRes, BATTERY_RULES.res);
+    const vDist = validateNumericField(rawDist, BATTERY_RULES.dist);
+    const vDur = validateNumericField(rawDur, BATTERY_RULES.dur);
 
     const errs: Record<string, string> = {};
     if (!vCap.valid) errs.cap = vCap.error;
@@ -210,8 +275,11 @@ export function FleetPage() {
 
     setFieldErrors(errs);
     if (Object.keys(errs).length > 0 || !vCap.valid || !vSoc.valid || !vSoh.valid || !vRes.valid || !vDist.valid || !vDur.valid) {
+      setBatteryError("Resolve the highlighted validation errors before running battery analysis.");
       return;
     }
+
+    syncGaugeFromStrings(rawCap, rawSoc, rawSoh, rawRes);
 
     const seq = ++reqSeqRef.current;
     setBatteryLoading(true);
@@ -675,8 +743,14 @@ export function FleetPage() {
                     inputMode="decimal"
                     value={capStr}
                     onChange={(e) => {
-                      setCapStr(sanitizeDecimalText(e.target.value));
-                      setFieldErrors((prev) => ({ ...prev, cap: "" }));
+                      const next = sanitizeDecimalText(e.target.value);
+                      setCapStr(next);
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        cap: computeLiveFieldError(next, BATTERY_RULES.cap),
+                      }));
+                      setBatteryError(null);
+                      syncGaugeFromStrings(next, socStr, sohStr, reserveStr);
                     }}
                     className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 text-[13px] font-medium sm:min-h-[36px]"
                   />
@@ -690,8 +764,18 @@ export function FleetPage() {
                     inputMode="decimal"
                     value={socStr}
                     onChange={(e) => {
-                      setSocStr(sanitizeDecimalText(e.target.value));
-                      setFieldErrors((prev) => ({ ...prev, soc: "" }));
+                      const next = sanitizeDecimalText(e.target.value);
+                      setSocStr(next);
+                      const socErr = computeLiveFieldError(next, BATTERY_RULES.soc);
+                      const vNextSoc = validateNumericField(next, BATTERY_RULES.soc);
+                      const vCurRes = validateNumericField(reserveStr, BATTERY_RULES.res);
+                      const resOrderErr =
+                        vNextSoc.valid && vCurRes.valid && vNextSoc.value < vCurRes.value
+                          ? "Minimum reserve cannot exceed current SOC."
+                          : computeLiveFieldError(reserveStr, BATTERY_RULES.res);
+                      setFieldErrors((prev) => ({ ...prev, soc: socErr, res: resOrderErr }));
+                      setBatteryError(null);
+                      syncGaugeFromStrings(capStr, next, sohStr, reserveStr);
                     }}
                     className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 text-[13px] font-medium sm:min-h-[36px]"
                   />
@@ -705,8 +789,14 @@ export function FleetPage() {
                     inputMode="decimal"
                     value={sohStr}
                     onChange={(e) => {
-                      setSohStr(sanitizeDecimalText(e.target.value));
-                      setFieldErrors((prev) => ({ ...prev, soh: "" }));
+                      const next = sanitizeDecimalText(e.target.value);
+                      setSohStr(next);
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        soh: computeLiveFieldError(next, BATTERY_RULES.soh),
+                      }));
+                      setBatteryError(null);
+                      syncGaugeFromStrings(capStr, socStr, next, reserveStr);
                     }}
                     className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 text-[13px] font-medium sm:min-h-[36px]"
                   />
@@ -720,8 +810,18 @@ export function FleetPage() {
                     inputMode="decimal"
                     value={reserveStr}
                     onChange={(e) => {
-                      setReserveStr(sanitizeDecimalText(e.target.value));
-                      setFieldErrors((prev) => ({ ...prev, res: "" }));
+                      const next = sanitizeDecimalText(e.target.value);
+                      setReserveStr(next);
+                      const resErr = computeLiveFieldError(next, BATTERY_RULES.res);
+                      const vCurSoc = validateNumericField(socStr, BATTERY_RULES.soc);
+                      const vNextRes = validateNumericField(next, BATTERY_RULES.res);
+                      const orderErr =
+                        !resErr && vCurSoc.valid && vNextRes.valid && vCurSoc.value < vNextRes.value
+                          ? "Minimum reserve cannot exceed current SOC."
+                          : resErr;
+                      setFieldErrors((prev) => ({ ...prev, res: orderErr }));
+                      setBatteryError(null);
+                      syncGaugeFromStrings(capStr, socStr, sohStr, next);
                     }}
                     className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 text-[13px] font-medium sm:min-h-[36px]"
                   />
@@ -735,8 +835,13 @@ export function FleetPage() {
                     inputMode="decimal"
                     value={distStr}
                     onChange={(e) => {
-                      setDistStr(sanitizeDecimalText(e.target.value));
-                      setFieldErrors((prev) => ({ ...prev, dist: "" }));
+                      const next = sanitizeDecimalText(e.target.value);
+                      setDistStr(next);
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        dist: computeLiveFieldError(next, BATTERY_RULES.dist),
+                      }));
+                      setBatteryError(null);
                     }}
                     className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 text-[13px] font-medium sm:min-h-[36px]"
                   />
@@ -750,8 +855,13 @@ export function FleetPage() {
                     inputMode="decimal"
                     value={durStr}
                     onChange={(e) => {
-                      setDurStr(sanitizeDecimalText(e.target.value));
-                      setFieldErrors((prev) => ({ ...prev, dur: "" }));
+                      const next = sanitizeDecimalText(e.target.value);
+                      setDurStr(next);
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        dur: computeLiveFieldError(next, BATTERY_RULES.dur),
+                      }));
+                      setBatteryError(null);
                     }}
                     className="mt-1 min-h-[44px] w-full rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 text-[13px] font-medium sm:min-h-[36px]"
                   />
@@ -809,9 +919,17 @@ export function FleetPage() {
 
               {/* Capacity Bar with Explicit Reserve & SOC Labels */}
               <div className="space-y-1">
-                <div className="flex items-center justify-between text-[11px] font-medium text-[var(--text-secondary)] tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-[var(--text-secondary)] tabular-nums">
                   <span>Reserve floor: <strong>{parsedPreview.res}%</strong></span>
-                  <span>Current SOC: <strong className="text-[var(--brand-action)]">{parsedPreview.soc}%</strong></span>
+                  <span>
+                    Current SOC:{" "}
+                    <strong className="text-[var(--brand-action)]">{parsedPreview.soc}%</strong>
+                    {hasGaugeInputIssue && (
+                      <span className="ml-1.5 rounded bg-[var(--status-warning-surface)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--status-warning-text)]">
+                        Paused (invalid/empty input)
+                      </span>
+                    )}
+                  </span>
                   <span>100% pack</span>
                 </div>
                 <div

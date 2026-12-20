@@ -23,18 +23,22 @@ export function CustodyTimeline({
   custodyState,
   custodyEvents,
   approvedAtIst,
+  senderDriverName,
+  receiverDriverName,
 }: {
   approvedPlan: ContinuityPlanId | null;
   custodyState: CustodyState;
   custodyEvents: CustodyEvent[];
   approvedAtIst: string | null;
+  senderDriverName?: string;
+  receiverDriverName?: string;
 }) {
   const currentIdx = ORDER.indexOf(custodyState);
   const statusLabel =
     custodyState === "transferred"
-      ? "Transferred to EV-12"
+      ? `Transferred to EV-12${receiverDriverName ? ` (${receiverDriverName})` : ""}`
       : custodyState === "released"
-      ? "Pending EV-12 scan"
+      ? `Pending EV-12${receiverDriverName ? ` (${receiverDriverName})` : ""} scan`
       : custodyState === "approved"
       ? approvedPlan === "charge"
         ? "Approved (Charge)"
@@ -92,8 +96,13 @@ export function CustodyTimeline({
               className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] bg-[var(--surface-secondary)] px-3 py-1.5 text-[12px]"
             >
               <span className="font-medium text-[var(--text-primary)]">
-                {ev.driverId} · {ev.action === "release" ? "Parcel Released" : "Parcel Accepted"} (
-                {ev.parcelCode})
+                {ev.driverId}
+                {ev.driverId === "EV-07" && senderDriverName
+                  ? ` (${senderDriverName})`
+                  : ev.driverId === "EV-12" && receiverDriverName
+                  ? ` (${receiverDriverName})`
+                  : ""}{" "}
+                · {ev.action === "release" ? "Parcel Released" : "Parcel Accepted"} ({ev.parcelCode})
               </span>
               <span className="tabular-nums text-[var(--text-secondary)]">
                 {ev.sourceMethod} · Rev #{ev.planRevision} · {ev.timestampIst} IST

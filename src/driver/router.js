@@ -14,6 +14,11 @@ import {
   resetIncidents,
   resolveIncident,
 } from "../shared/services/incidentStore.js";
+import {
+  endDriverShift,
+  setDriverDutyStatus,
+  startDriverShift,
+} from "../shared/services/driversStore.js";
 import { orsClient } from "../shared/services/orsClient.js";
 import { computeTspStopOrder } from "../shared/services/routeGraph.js";
 import { calculateChargerDetour } from "./services/detour.js";
@@ -208,6 +213,38 @@ driverRouter.post("/chargers/incidents/:eventId/resolve", (req, res) => {
   try {
     const resolved = resolveIncident(req.params.eventId);
     return res.json(resolved);
+  } catch (err) {
+    return handleError(res, err);
+  }
+});
+
+// ==================== Driver Duty Status & Shift Controls ====================
+
+// POST /drivers/:driverId/duty-status
+driverRouter.post("/drivers/:driverId/duty-status", (req, res) => {
+  try {
+    const result = setDriverDutyStatus(req.params.driverId, req.body?.duty_status);
+    return res.json(result);
+  } catch (err) {
+    return handleError(res, err);
+  }
+});
+
+// POST /drivers/:driverId/shift/start
+driverRouter.post("/drivers/:driverId/shift/start", (req, res) => {
+  try {
+    const result = startDriverShift(req.params.driverId);
+    return res.json(result);
+  } catch (err) {
+    return handleError(res, err);
+  }
+});
+
+// POST /drivers/:driverId/shift/end
+driverRouter.post("/drivers/:driverId/shift/end", (req, res) => {
+  try {
+    const result = endDriverShift(req.params.driverId);
+    return res.json(result);
   } catch (err) {
     return handleError(res, err);
   }

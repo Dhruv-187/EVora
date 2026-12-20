@@ -35,11 +35,18 @@ export function validateNumericField(
 }
 
 /**
- * Sanitizes typing inside text-mode numeric inputs (digits + single optional decimal point).
+ * Sanitizes typing inside text-mode numeric inputs (optional single leading minus,
+ * digits, and a single optional decimal point) without silently flipping negative
+ * entries into positive values.
  */
 export function sanitizeDecimalText(raw: string): string {
-  const cleaned = raw.replace(/[^0-9.]/g, "");
+  const trimmedLeading = raw.replace(/^\s+/, "");
+  const hasLeadingMinus = trimmedLeading.startsWith("-");
+  const cleaned = trimmedLeading.replace(/[^0-9.]/g, "");
   const dotIdx = cleaned.indexOf(".");
-  if (dotIdx === -1) return cleaned;
-  return cleaned.slice(0, dotIdx + 1) + cleaned.slice(dotIdx + 1).replace(/\./g, "");
+  const normalized =
+    dotIdx === -1
+      ? cleaned
+      : cleaned.slice(0, dotIdx + 1) + cleaned.slice(dotIdx + 1).replace(/\./g, "");
+  return hasLeadingMinus ? `-${normalized}` : normalized;
 }

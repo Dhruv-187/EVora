@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   Truck,
   UserCheck,
+  Users,
   X,
   Zap,
 } from "lucide-react";
@@ -29,6 +30,7 @@ import { ProvenanceBadge } from "./ProvenanceBadge";
 const OPERATIONS_NAV = [
   { label: "Command Center", path: "/", icon: LayoutGrid },
   { label: "Fleet", path: "/fleet", icon: Truck },
+  { label: "Drivers", path: "/drivers", icon: Users },
   { label: "Dispatch", path: "/dispatch", icon: Route },
   { label: "Charging", path: "/charging", icon: Zap },
 ];
@@ -41,6 +43,7 @@ const INTELLIGENCE_NAV = [
 const MANAGER_WORKSPACE_PAGES = [
   { label: "Command Center", sub: "Nagpur fleet overview, map & operational alerts", path: "/" },
   { label: "Fleet", sub: "Vehicle registry, battery intelligence & telemetry replay", path: "/fleet" },
+  { label: "Drivers", sub: "Driver registration, vehicle assignment & live duty status", path: "/drivers" },
   { label: "Dispatch", sub: "Multi-stop planning, route comparison & assignment", path: "/dispatch" },
   { label: "Charging", sub: "Corridor stations & multi-bay charging schedules", path: "/charging" },
   { label: "EVora Continuity", sub: "CS-12 recovery comparison & chain-of-custody", path: "/resilience?view=continuity" },
@@ -122,6 +125,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     } else if (roleMode === "admin") {
       const adminPages = [
         { label: "Administrator Overview", sub: "Modeled Continuity outcomes & audit history", path: "/executive" },
+        { label: "Drivers", sub: "Driver registration, vehicle assignment & live duty status", path: "/drivers" },
         { label: "Analytics", sub: "Energy footprint, recovery impact & ML evaluation", path: "/analytics" },
       ];
       for (const p of adminPages) {
@@ -311,6 +315,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       )}
                       <ShieldCheck className={`h-4 w-4 shrink-0 ${isActive ? "text-[var(--navigation-accent)]" : ""}`} />
                       {!sidebarCompact && <span className="truncate">Administrator Overview</span>}
+                    </>
+                  )}
+                </NavLink>
+                <NavLink
+                  to="/drivers"
+                  onClick={() => setMobileNavOpen(false)}
+                  title="Drivers"
+                  className={({ isActive }) =>
+                    `relative flex min-h-[44px] items-center gap-2.5 rounded-[6px] px-2.5 text-[13px] transition-colors duration-150 lg:min-h-[36px] ${
+                      isActive
+                        ? "bg-[var(--navigation-selected)] font-semibold text-[#f2f6fa]"
+                        : "font-medium text-[#a9bdca] hover:bg-[#192d3c] hover:text-[#f2f6fa]"
+                    }`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      {isActive && (
+                        <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-[2px] bg-[var(--navigation-accent)]" />
+                      )}
+                      <Users className={`h-4 w-4 shrink-0 ${isActive ? "text-[var(--navigation-accent)]" : ""}`} />
+                      {!sidebarCompact && <span className="truncate">Drivers</span>}
                     </>
                   )}
                 </NavLink>
@@ -732,10 +758,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Command Palette (Ctrl + K) */}
       {commandPaletteOpen && (
         <div
-          className="fixed inset-0 z-[100] flex items-start justify-center bg-[#0f1f2b]/50 pt-20"
+          className="fixed inset-0 z-[1200] flex items-start justify-center bg-[#0f1f2b]/50 pt-20"
           onClick={() => setCommandPaletteOpen(false)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Command palette search"
             className="w-full max-w-[540px] rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
@@ -789,17 +818,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Data Source & Provenance Switcher Modal */}
       {activeModal === "data-source" && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0f1f2b]/55 p-4"
+          className="fixed inset-0 z-[1200] flex items-center justify-center bg-[#0f1f2b]/55 p-4"
           onClick={() => setActiveModal(null)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="data-source-modal-title"
             className="w-full max-w-[460px] rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between">
               <div>
                 <ProvenanceBadge source={dataMode === "Replay" ? "Historical Replay" : dataMode === "Live" ? "Unavailable" : "Simulated"} />
-                <h3 className="mt-2 text-[19px] font-semibold text-[var(--text-primary)]">
+                <h3
+                  id="data-source-modal-title"
+                  className="mt-2 text-[19px] font-semibold text-[var(--text-primary)]"
+                >
                   Data Source &amp; Operating Mode
                 </h3>
                 <p className="mt-1 text-[12px] text-[var(--text-secondary)]">

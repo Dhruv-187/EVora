@@ -145,8 +145,8 @@ export const INITIAL_VEHICLES: DemoVehicle[] = [
   {
     vehicle_id: "EV-12",
     model: "Euler HiLoad EV",
-    driver: "Sneha Patil",
-    driver_initials: "SP",
+    driver: "Vikram Deshmukh",
+    driver_initials: "VD",
     soc_pct: 91,
     soh_measured_pct: null,
     soh_scenario_assumption_pct: 96,
@@ -182,8 +182,8 @@ export const INITIAL_VEHICLES: DemoVehicle[] = [
   {
     vehicle_id: "EV-16",
     model: "Tata Ace EV",
-    driver: "Vivek Gawande",
-    driver_initials: "VG",
+    driver: "Neha Kulkarni",
+    driver_initials: "NK",
     soc_pct: 46,
     soh_measured_pct: null,
     soh_scenario_assumption_pct: 89,

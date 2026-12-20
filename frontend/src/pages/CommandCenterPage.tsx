@@ -100,6 +100,14 @@ function sampleRouteAt(
   };
 }
 
+const DEPOT_BAY_OFFSETS: Array<[number, number]> = [
+  [-0.0028, 0.0032],  // EV-07 South-West Approach
+  [0.0036, 0.0018],   // EV-01 North-West Ring
+  [0.0042, -0.0032],  // EV-04 East Bay
+  [-0.0036, -0.0038], // EV-12 Reserve Bay
+  [0.0, 0.0052],      // EV-16 North Approach
+];
+
 export function CommandCenterPage() {
   const navigate = useNavigate();
   const {
@@ -133,20 +141,17 @@ export function CommandCenterPage() {
   const [mapFilter, setMapFilter] = useState<MapFilterTab>("all");
   const [darkMapMode, setDarkMapMode] = useState(false);
   const [mapExpanded, setMapExpanded] = useState(false);
-  const [timelineIdx, setTimelineIdx] = useState(0);
-  const [timelinePlaying, setTimelinePlaying] = useState(() => {
-    if (typeof window === "undefined") return true;
-    return !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  });
-  const [fleetProgress, setFleetProgress] = useState(0.18);
+  const [timelinePlaying, setTimelinePlaying] = useState(false);
+  const [fleetProgress, setFleetProgress] = useState(0);
   const [fleetSpeed, setFleetSpeed] = useState<1 | 2 | 4>(1);
-  const [loopReplay, setLoopReplay] = useState(true);
+  const [loopReplay, setLoopReplay] = useState(false);
   const [followSelected, setFollowSelected] = useState(false);
   const rafRef = useRef<number | null>(null);
   const lastTsRef = useRef<number | null>(null);
-  const playingRef = useRef(timelinePlaying);
+  const playingRef = useRef(false);
+  const progressRef = useRef(0);
   const speedRef = useRef<number>(1);
-  const loopRef = useRef<boolean>(true);
+  const loopRef = useRef<boolean>(false);
 
   useEffect(() => {
     speedRef.current = fleetSpeed;
@@ -157,13 +162,17 @@ export function CommandCenterPage() {
   }, [loopReplay]);
 
   useEffect(() => {
+    progressRef.current = fleetProgress;
+  }, [fleetProgress]);
+
+  useEffect(() => {
     playingRef.current = timelinePlaying;
+    if (rafRef.current != null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
     if (!timelinePlaying) {
       lastTsRef.current = null;
-      if (rafRef.current != null) {
-        window.cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
       return;
     }
 
@@ -174,16 +183,24 @@ export function CommandCenterPage() {
       const dt = Math.min(0.1, Math.max(0, (ts - lastTsRef.current) / 1000));
       lastTsRef.current = ts;
 
-      setFleetProgress((prev) => {
-        const next = prev + (dt * speedRef.current) / cycleSec;
-        if (next >= 1) {
-          if (loopRef.current) return next - 1;
+      const next = progressRef.current + (dt * speedRef.current) / cycleSec;
+      if (next >= 1) {
+        if (loopRef.current) {
+          const wrapped = next - Math.floor(next);
+          progressRef.current = wrapped;
+          setFleetProgress(wrapped);
+        } else {
+          progressRef.current = 1;
+          setFleetProgress(1);
           playingRef.current = false;
           setTimelinePlaying(false);
-          return 1;
+          rafRef.current = null;
+          return;
         }
-        return next;
-      });
+      } else {
+        progressRef.current = next;
+        setFleetProgress(next);
+      }
 
       if (playingRef.current) {
         rafRef.current = window.requestAnimationFrame(step);
@@ -192,6 +209,8 @@ export function CommandCenterPage() {
 
     rafRef.current = window.requestAnimationFrame(step);
     return () => {
+      playingRef.current = false;
+      lastTsRef.current = null;
       if (rafRef.current != null) {
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
@@ -199,13 +218,10 @@ export function CommandCenterPage() {
     };
   }, [timelinePlaying]);
 
-  useEffect(() => {
-    const idx = Math.min(
-      TIMELINE_STEPS.length - 1,
-      Math.floor(fleetProgress * TIMELINE_STEPS.length)
-    );
-    setTimelineIdx(idx);
-  }, [fleetProgress]);
+  const timelineIdx = Math.min(
+    TIMELINE_STEPS.length - 1,
+    Math.floor(fleetProgress * TIMELINE_STEPS.length)
+  );
 
   const [tableSearch, setTableSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -222,8 +238,11 @@ export function CommandCenterPage() {
   }, [vehicles, mapFilter]);
 
   const animatedFleetPositions: SimulatedVehiclePosition[] = useMemo(() => {
+    // At 0% paused start all routes originate at Central Depot; spread slightly around depot perimeter until rolling so markers & pills never overlap
+    const stagingBlend = Math.max(0, 1 - fleetProgress / 0.08);
+
     return filteredMapVehicles
-      .map((v): SimulatedVehiclePosition | null => {
+      .map((v, idx): SimulatedVehiclePosition | null => {
         const coords = v.route_coords;
         if (!coords || coords.length < 2) return null;
 
@@ -241,6 +260,10 @@ export function CommandCenterPage() {
 
         const sampled = sampleRouteAt(coords, effectiveProg);
         if (!sampled) return null;
+
+        const [dLat, dLon] = DEPOT_BAY_OFFSETS[idx % DEPOT_BAY_OFFSETS.length];
+        const stagedLat = sampled.lat + dLat * stagingBlend;
+        const stagedLon = sampled.lon + dLon * stagingBlend;
 
         const drainPct = effectiveProg * (v.vehicle_id === "EV-07" ? 24 : 14);
         const chargeBoost =
@@ -269,8 +292,8 @@ export function CommandCenterPage() {
           : `${v.current_assignment} · ETA ${v.eta_ist} IST (Simulated)`;
 
         return {
-          lat: sampled.lat,
-          lon: sampled.lon,
+          lat: stagedLat,
+          lon: stagedLon,
           vehicleId: v.vehicle_id,
           socPct,
           statusLabel,
@@ -358,7 +381,7 @@ export function CommandCenterPage() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => navigate("/resilience")}
+            onClick={() => navigate("/resilience?view=corridor")}
             className="inline-flex h-9 items-center gap-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface-card)] px-3 text-[12px] font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)]"
           >
             <FlaskConical className="h-3.5 w-3.5" />
@@ -401,7 +424,7 @@ export function CommandCenterPage() {
             </button>
             <button
               type="button"
-              onClick={() => navigate("/resilience")}
+              onClick={() => navigate("/resilience?view=continuity")}
               className="inline-flex items-center gap-1 rounded-[6px] bg-[var(--brand-action)] px-3 py-1 text-[12px] font-semibold text-white hover:bg-[var(--brand-hover)]"
             >
               Review recovery
@@ -440,10 +463,10 @@ export function CommandCenterPage() {
             </button>
             <button
               type="button"
-              onClick={() => navigate("/analytics")}
+              onClick={() => navigate("/resilience?view=continuity")}
               className="rounded-[6px] bg-[var(--brand-action)] px-2.5 py-1 text-[11px] font-semibold text-white"
             >
-              Analytics Outcome
+              Review Continuity
             </button>
           </div>
         </div>
@@ -454,7 +477,7 @@ export function CommandCenterPage() {
         <button
           type="button"
           onClick={() => navigate("/fleet")}
-          className="flex h-[96px] flex-col justify-between rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-2.5 text-left transition-colors hover:border-[var(--border-strong)]"
+          className="flex min-h-[112px] flex-col justify-between gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-3 text-left transition-colors hover:border-[var(--border-strong)]"
         >
           <span className="text-[13px] font-semibold text-[var(--text-primary)]">Active Fleet Cohort</span>
           <div className="flex items-baseline gap-1.5 tabular-nums">
@@ -483,7 +506,7 @@ export function CommandCenterPage() {
         <button
           type="button"
           onClick={() => navigate("/dispatch")}
-          className="flex h-[96px] flex-col justify-between rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-2.5 text-left transition-colors hover:border-[var(--border-strong)]"
+          className="flex min-h-[112px] flex-col justify-between gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-3 text-left transition-colors hover:border-[var(--border-strong)]"
         >
           <span className="text-[13px] font-semibold text-[var(--text-primary)]">Delivery Progress</span>
           <div className="flex items-baseline gap-1.5 tabular-nums">
@@ -502,10 +525,10 @@ export function CommandCenterPage() {
 
         <button
           type="button"
-          onClick={() => navigate("/analytics")}
-          className="flex h-[96px] flex-col justify-between rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-2.5 text-left transition-colors hover:border-[var(--border-strong)]"
+          onClick={() => navigate("/dispatch")}
+          className="flex min-h-[112px] flex-col justify-between gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-3 text-left transition-colors hover:border-[var(--border-strong)]"
         >
-          <div className="flex w-full items-center justify-between gap-2">
+          <div className="flex w-full flex-wrap items-center justify-between gap-1.5">
             <span className="text-[13px] font-semibold text-[var(--text-primary)]">
               Optimized Batch Energy
             </span>
@@ -517,7 +540,7 @@ export function CommandCenterPage() {
             </span>
             <span className="text-[12px] font-medium text-[var(--text-muted)]">kWh</span>
           </div>
-          <span className="text-[11px] text-[var(--status-success)]">
+          <span className="text-[11px] leading-[15px] text-[var(--status-success)]">
             {activeOpt
               ? `${activeOpt.fleet_summary.assigned_count} priority orders (${activeOpt.fleet_summary.total_distance_km} km)`
               : "Priority dispatch batch"}
@@ -530,7 +553,7 @@ export function CommandCenterPage() {
             setMapFilter("at_risk");
             setRiskFilter("Critical");
           }}
-          className="flex h-[96px] flex-col justify-between rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-2.5 text-left transition-colors hover:border-[var(--border-strong)]"
+          className="flex min-h-[112px] flex-col justify-between gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-3 text-left transition-colors hover:border-[var(--border-strong)]"
         >
           <span className="text-[13px] font-semibold text-[var(--text-primary)]">
             Deliveries at Risk
@@ -647,6 +670,7 @@ export function CommandCenterPage() {
                 type="button"
                 onClick={() => {
                   if (!timelinePlaying && fleetProgress >= 1) {
+                    progressRef.current = 0;
                     setFleetProgress(0);
                   }
                   setTimelinePlaying((p) => !p);
@@ -654,12 +678,14 @@ export function CommandCenterPage() {
                 className="inline-flex h-7 items-center gap-1.5 rounded-[6px] bg-[var(--brand-action)] px-2.5 font-semibold text-white hover:bg-[var(--brand-hover)]"
               >
                 {timelinePlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                {timelinePlaying ? "Pause Live" : "Play Live"}
+                {timelinePlaying ? "Pause Simulation" : "Play Simulation"}
               </button>
 
               <button
                 type="button"
                 onClick={() => {
+                  progressRef.current = 0;
+                  lastTsRef.current = null;
                   setFleetProgress(0);
                   setTimelinePlaying(true);
                 }}
@@ -776,7 +802,6 @@ export function CommandCenterPage() {
                     type="button"
                     onClick={() => {
                       setTimelinePlaying(false);
-                      setTimelineIdx(idx);
                       setFleetProgress(idx / (TIMELINE_STEPS.length - 1));
                     }}
                     className={`rounded px-1.5 py-0.5 tabular-nums font-medium ${
@@ -952,7 +977,7 @@ export function CommandCenterPage() {
 
           <button
             type="button"
-            onClick={() => navigate("/resilience")}
+            onClick={() => navigate("/resilience?view=corridor")}
             className="mt-auto inline-flex h-9 w-full items-center justify-center gap-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface-elevated)] text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[#e3e9ef]"
           >
             <FlaskConical className="h-3.5 w-3.5" />

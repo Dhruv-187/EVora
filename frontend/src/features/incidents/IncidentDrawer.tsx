@@ -110,7 +110,7 @@ export function IncidentDrawer({
                           type="button"
                           onClick={() => {
                             onClose();
-                            navigate("/resilience");
+                            navigate("/resilience?view=continuity");
                           }}
                           className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[6px] bg-[var(--brand-action)] px-3 text-[12px] font-semibold text-white hover:bg-[var(--brand-hover)]"
                         >

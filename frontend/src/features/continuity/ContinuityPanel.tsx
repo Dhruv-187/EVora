@@ -78,6 +78,8 @@ export function ContinuityPanel({
   const continuityVehicles = vehicles.filter(
     (v) => v.vehicle_id === "EV-07" || v.vehicle_id === "EV-12"
   );
+  const senderVehicle = continuityVehicles.find((v) => v.vehicle_id === "EV-07");
+  const receiverVehicle = continuityVehicles.find((v) => v.vehicle_id === "EV-12");
   const continuityChargers = chargers.filter(
     (c) => c.id === "CS-12" || c.id === "CS-09" || c.id === "CS-19"
   );
@@ -123,7 +125,7 @@ export function ContinuityPanel({
             AFFECTED VEHICLE
           </div>
           <div className="text-[13px] font-medium text-[var(--text-primary)]">
-            {CONTINUITY_SCENARIO_FACTS.senderId}
+            {CONTINUITY_SCENARIO_FACTS.senderId} · {senderVehicle?.driver ?? CONTINUITY_SCENARIO_FACTS.senderDriver}
           </div>
         </div>
 
@@ -231,6 +233,8 @@ export function ContinuityPanel({
             custodyState={custodyState}
             custodyEvents={custodyEvents}
             approvedAtIst={approvedAtIst}
+            senderDriverName={senderVehicle?.driver}
+            receiverDriverName={receiverVehicle?.driver}
           />
         </div>
 

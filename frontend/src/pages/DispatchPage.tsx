@@ -559,7 +559,7 @@ export function DispatchPage() {
                   [destCoords.lat, destCoords.lon],
                 ]}
                 fitBoundsKey={`dispatch-${originCoords.lat}-${destCoords.lat}`}
-                heightClassName="h-[250px]"
+                heightClassName="h-[280px]"
               />
 
               {/* Candidate Route Cards */}

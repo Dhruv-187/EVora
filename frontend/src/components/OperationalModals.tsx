@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CheckCircle2, Navigation, Play, RefreshCw, Sparkles, X } from "lucide-react";
 import { extractApiError } from "../api/client";
@@ -31,6 +31,18 @@ export function OperationalModals() {
   const [detourLoading, setDetourLoading] = useState(false);
   const [detourError, setDetourError] = useState<string | null>(null);
   const [detourData, setDetourData] = useState<any>(null);
+
+  useEffect(() => {
+    if (!activeModal && !inspectedStationId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setActiveModal(null);
+        setInspectedStationId(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeModal, inspectedStationId, setActiveModal, setInspectedStationId]);
 
   const station = chargers.find((c) => c.id === inspectedStationId) ?? null;
 
@@ -68,6 +80,9 @@ export function OperationalModals() {
           onClick={() => setActiveModal(null)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="optimize-modal-title"
             className="max-h-[90vh] w-full max-w-[680px] overflow-y-auto rounded-[9px] border border-[var(--border-strong)] bg-[var(--surface-card)] p-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
@@ -76,7 +91,10 @@ export function OperationalModals() {
                 <span className="inline-block rounded-[5px] bg-[var(--brand-selected)] px-1.5 py-1 text-[10px] font-semibold tracking-wide text-[var(--brand-action)]">
                   DEMO ESTIMATES · OPTIMIZER WORKSPACE
                 </span>
-                <h2 className="mt-1.5 text-[23px] font-semibold leading-[31px] text-[var(--text-primary)]">
+                <h2
+                  id="optimize-modal-title"
+                  className="mt-1.5 text-[23px] font-semibold leading-[31px] text-[var(--text-primary)]"
+                >
                   Fleet optimization recommendations
                 </h2>
               </div>
@@ -232,6 +250,9 @@ export function OperationalModals() {
           onClick={() => setActiveModal(null)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="diversion-modal-title"
             className="w-full max-w-[440px] rounded-[8px] border border-[var(--border-strong)] bg-[var(--surface-card)] p-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
@@ -241,13 +262,17 @@ export function OperationalModals() {
               </span>
               <button
                 type="button"
+                aria-label="Close diversion dialog"
                 onClick={() => setActiveModal(null)}
                 className="rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <h3 className="mt-2 text-[19px] font-semibold text-[var(--text-primary)]">
+            <h3
+              id="diversion-modal-title"
+              className="mt-2 text-[19px] font-semibold text-[var(--text-primary)]"
+            >
               {diversionApprovedToCs09
                 ? "Diversion approved (local demo)"
                 : "Review EV-07 diversion via CS-09"}
@@ -302,13 +327,19 @@ export function OperationalModals() {
           onClick={() => setActiveModal(null)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="route-comparison-modal-title"
             className="max-h-[92vh] w-full max-w-[960px] overflow-y-auto rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="text-[22px] font-semibold text-[var(--text-primary)]">
+                  <h2
+                    id="route-comparison-modal-title"
+                    className="text-[22px] font-semibold text-[var(--text-primary)]"
+                  >
                     Compare candidate routes
                   </h2>
                   <ProvenanceBadge source="Estimated Route" compact />
@@ -455,6 +486,9 @@ export function OperationalModals() {
           onClick={() => setInspectedStationId(null)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="station-modal-title"
             className="w-full max-w-[440px] rounded-[8px] border border-[var(--border-strong)] bg-[var(--surface-card)] p-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
@@ -464,7 +498,10 @@ export function OperationalModals() {
                   source={station.availability_source === "ocpi_live" ? "Live — OCPI" : "Listed"}
                   compact
                 />
-                <h3 className="mt-2 text-[19px] font-semibold text-[var(--text-primary)]">
+                <h3
+                  id="station-modal-title"
+                  className="mt-2 text-[19px] font-semibold text-[var(--text-primary)]"
+                >
                   {station.name}
                 </h3>
                 <p className="text-[12px] text-[var(--text-secondary)]">

@@ -31,6 +31,7 @@ import {
 } from "../features/continuity/scenario";
 import type { ContinuityDriverId } from "../features/continuity/types";
 import type { IncidentEventType } from "../features/incidents/types";
+import type { DriverDutyStatus } from "../types/voltguard";
 import { sanitizeDecimalText, validateNumericField } from "../utils/numberInput";
 
 type DriverTab = "today" | "map" | "scan" | "profile";
@@ -56,6 +57,10 @@ export function DriverDashboardPage() {
     clearContinuityMessage,
     setRoleMode,
     incidentState,
+    drivers,
+    setDriverDutyStatus,
+    startDriverShift,
+    endDriverShift,
   } = useAppState();
 
   const [activeTab, setActiveTab] = useState<DriverTab>("today");
@@ -74,15 +79,25 @@ export function DriverDashboardPage() {
   const [submittingIncident, setSubmittingIncident] = useState(false);
 
   const activeDriverId: ContinuityDriverId = continuityState.activeDriverId;
+  const isSender = activeDriverId === "EV-07";
   const driverVehicle =
     vehicles.find((v) => v.vehicle_id === activeDriverId) ?? vehicles[0];
+  const senderDriverObj =
+    drivers.find((d) => d.assigned_vehicle_id === "EV-07") ??
+    drivers.find((d) => d.driver_id === "DRV-101");
+  const receiverDriverObj =
+    drivers.find((d) => d.assigned_vehicle_id === "EV-12") ??
+    drivers.find((d) => d.driver_id === "DRV-104");
+  const matchedDriver =
+    drivers.find((d) => d.assigned_vehicle_id === driverVehicle.vehicle_id) ??
+    (isSender ? senderDriverObj : receiverDriverObj) ??
+    drivers[0];
   const order1024 = orders.find((o) => o.order_id === "#1024") ?? orders[0];
 
   const { approvedPlan, custodyState, approvedRevision, lastMessage, lastError } =
     continuityState;
 
   const isTransferred = custodyState === "transferred";
-  const isSender = activeDriverId === "EV-07";
 
   const currentSoc = useMemo(() => {
     if (isSender && approvedPlan === "charge" && driverDeliveryStatus === "Completed") {
@@ -262,7 +277,7 @@ export function DriverDashboardPage() {
   };
 
   return (
-    <div className="min-h-dvh w-full overflow-x-hidden bg-[var(--surface-application)] pb-24 text-[var(--text-primary)]">
+    <div className="min-h-dvh w-full overflow-x-hidden bg-[var(--surface-application)] pb-32 text-[var(--text-primary)]">
       {/* Compact Top Header matching approved Figma (`128:2616`) */}
       <header className="sticky top-0 z-30 border-b border-[var(--navigation-border)] bg-[var(--surface-sidebar)] px-4 py-3 text-white">
         <div className="mx-auto flex max-w-xl items-center justify-between gap-2">
@@ -289,7 +304,7 @@ export function DriverDashboardPage() {
                 key={r.key}
                 type="button"
                 onClick={() => setRoleMode(r.key)}
-                className={`min-h-[34px] whitespace-nowrap rounded-[5px] px-2.5 py-1 text-[11px] font-semibold transition-colors duration-150 ${
+                className={`min-h-[44px] whitespace-nowrap rounded-[5px] px-3 py-1 text-[11px] font-semibold transition-colors duration-150 sm:min-h-[36px] sm:px-2.5 ${
                   r.key === "driver"
                     ? "bg-[var(--brand-action)] text-white"
                     : "text-[var(--navigation-secondary)] hover:text-white"
@@ -303,7 +318,7 @@ export function DriverDashboardPage() {
       </header>
 
       {/* Main Mobile Container */}
-      <main className="mx-auto w-full max-w-xl space-y-4 px-4 pt-4">
+      <main className="mx-auto w-full max-w-xl space-y-4 px-4 pt-4 pb-6 scroll-pb-28">
         {/* TAB 1: TODAY (`128:2615`) */}
         {activeTab === "today" && (
           <div className="space-y-4">
@@ -323,8 +338,26 @@ export function DriverDashboardPage() {
             {/* Driver Identity & Floating Battery SOC Box (`128:3110`) */}
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0 space-y-1">
-                <div className="truncate text-[17px] font-semibold text-[var(--text-primary)]">
-                  {driverVehicle.driver}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="truncate text-[17px] font-semibold text-[var(--text-primary)]">
+                    {matchedDriver?.name ?? driverVehicle.driver}
+                  </span>
+                  {matchedDriver && (
+                    <StatusBadge
+                      tone={
+                        matchedDriver.duty_status === "Working"
+                          ? "success"
+                          : matchedDriver.duty_status === "On Route"
+                          ? "brand"
+                          : matchedDriver.duty_status === "On Break"
+                          ? "warning"
+                          : "neutral"
+                      }
+                      showIcon={false}
+                    >
+                      {matchedDriver.duty_status}
+                    </StatusBadge>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--text-secondary)]">
                   <span>Assigned vehicle · {driverVehicle.vehicle_id}</span>
@@ -337,10 +370,14 @@ export function DriverDashboardPage() {
                       setScanNotice(null);
                       setScanError(null);
                     }}
-                    className="min-h-[30px] rounded-[6px] border border-[var(--border-subtle)] bg-white px-2 text-[12px] font-medium text-[var(--text-primary)]"
+                    className="min-h-[44px] rounded-[6px] border border-[var(--border-subtle)] bg-white px-2.5 text-[12px] font-medium text-[var(--text-primary)] sm:min-h-[34px]"
                   >
-                    <option value="EV-07">Switch: EV-07</option>
-                    <option value="EV-12">Switch: EV-12</option>
+                    <option value="EV-07">
+                      Switch: EV-07 ({senderDriverObj?.name ?? "Sanket Patil"})
+                    </option>
+                    <option value="EV-12">
+                      Switch: EV-12 ({receiverDriverObj?.name ?? "Vikram Deshmukh"})
+                    </option>
                   </select>
                 </div>
               </div>
@@ -361,6 +398,67 @@ export function DriverDashboardPage() {
                 </div>
               </div>
             </div>
+
+            {/* Live Shift & Duty Status Card (Driver <-> Manager <-> Admin synced) */}
+            {matchedDriver && (
+              <section
+                aria-label="Driver shift and duty controls"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 py-3"
+              >
+                <div className="space-y-0.5 text-[12px]">
+                  <div className="font-semibold text-[var(--text-primary)]">
+                    Shift &amp; Duty Controls ({matchedDriver.driver_id})
+                  </div>
+                  <div className="text-[11px] text-[var(--text-secondary)] tabular-nums">
+                    {matchedDriver.duty_status === "Duty Off"
+                      ? `Off duty${
+                          matchedDriver.shift_ended_at_ist
+                            ? ` · ended ${matchedDriver.shift_ended_at_ist} IST`
+                            : ""
+                        }`
+                      : `On shift (${matchedDriver.duty_status}) · started ${
+                          matchedDriver.shift_started_at_ist ?? "Active"
+                        } IST`}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(["Working", "On Route", "On Break"] as DriverDutyStatus[]).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => void setDriverDutyStatus(matchedDriver.driver_id, st)}
+                      aria-pressed={matchedDriver.duty_status === st}
+                      className={`min-h-[44px] rounded-[6px] border px-3 text-[11px] font-semibold transition-colors sm:min-h-[38px] sm:px-2.5 ${
+                        matchedDriver.duty_status === st
+                          ? "border-[var(--brand-action)] bg-[var(--brand-selected)] text-[var(--brand-action)]"
+                          : "border-[var(--border-subtle)] bg-white text-[var(--text-secondary)]"
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  ))}
+
+                  {matchedDriver.duty_status === "Duty Off" ? (
+                    <button
+                      type="button"
+                      onClick={() => void startDriverShift(matchedDriver.driver_id)}
+                      className="min-h-[44px] rounded-[6px] bg-[var(--brand-action)] px-3 text-[12px] font-semibold text-white hover:bg-[var(--brand-hover)] sm:min-h-[38px]"
+                    >
+                      Start Shift
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void endDriverShift(matchedDriver.driver_id)}
+                      className="min-h-[44px] rounded-[6px] border border-[var(--status-critical)] bg-[var(--status-critical-surface)] px-3 text-[12px] font-semibold text-[var(--status-critical-text)] hover:bg-red-100 sm:min-h-[38px]"
+                    >
+                      End Shift
+                    </button>
+                  )}
+                </div>
+              </section>
+            )}
 
             {/* Hero Current Delivery Card (`128:3122`) */}
             <section
@@ -523,7 +621,7 @@ export function DriverDashboardPage() {
                   setScanWorkflow("charger");
                   setActiveTab("scan");
                 }}
-                className="inline-flex min-h-[36px] items-center gap-1.5 text-[12px] font-semibold text-[var(--brand-action)] hover:underline"
+                className="inline-flex min-h-[44px] items-center gap-1.5 text-[12px] font-semibold text-[var(--brand-action)] hover:underline"
               >
                 <QrCode className="h-3.5 w-3.5" />
                 Open charger QR scanner →
@@ -733,7 +831,7 @@ export function DriverDashboardPage() {
                       <button
                         type="button"
                         onClick={() => setScannedStationId(null)}
-                        className="rounded-[6px] border border-[var(--border-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)]"
+                        className="min-h-[44px] rounded-[6px] border border-[var(--border-subtle)] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-secondary)]"
                       >
                         Rescan
                       </button>
@@ -859,7 +957,7 @@ export function DriverDashboardPage() {
                       : isSender
                       ? custodyState === "approved"
                         ? "Step 3: As EV-07 sender, scan sealed Order #1024 QR to record release at Authorized Hub."
-                        : "Release recorded. Switch demo driver to EV-12 (Sneha) to scan acceptance."
+                        : `Release recorded. Switch demo driver to EV-12 (${receiverDriverObj?.name ?? "Vikram Deshmukh"}) to scan acceptance.`
                       : custodyState === "released"
                       ? "Step 4: As EV-12 receiver, scan sealed Order #1024 QR to accept manifest ownership."
                       : custodyState === "approved"

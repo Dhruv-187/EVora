@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
   BatteryCharging,
@@ -368,7 +368,13 @@ export function ResilienceLabPage() {
     approveContinuityPlan,
   } = useAppState();
 
-  const [labMode, setLabMode] = useState<"continuity" | "corridor">("corridor");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const labMode: "continuity" | "corridor" =
+    searchParams.get("view") === "corridor" ? "corridor" : "continuity";
+
+  const switchLabMode = (nextMode: "continuity" | "corridor") => {
+    setSearchParams({ view: nextMode }, { replace: true });
+  };
   const cs12Reported = incidentState.reports.some(
     (r) => r.stationId === "CS-12" && r.status === "active" && r.eventType === "failed"
   );
@@ -409,7 +415,12 @@ export function ResilienceLabPage() {
   const loopReplayRef = useRef<boolean>(false);
   const autoLoadedRef = useRef<boolean>(false);
 
-  const parsedInitialSoc = Math.min(100, Math.max(5, Number(initialSocStr) || 31));
+  const vInitialSocCheck = validateNumericField(initialSocStr, {
+    label: "Initial Battery SOC (%)",
+    min: 5,
+    max: 100,
+  });
+  const parsedInitialSoc = vInitialSocCheck.valid ? vInitialSocCheck.value : 31;
   const stage = recoveryPlanApplied ? 4 : scenarioOutage ? 3 : scenarioLoaded ? 2 : 1;
 
   const activeReplayRun = useMemo(
@@ -524,14 +535,6 @@ export function ResilienceLabPage() {
     setActiveReplayRunId(null);
     persistSavedReplays([]);
   };
-
-  useEffect(() => {
-    if (!autoLoadedRef.current) {
-      autoLoadedRef.current = true;
-      void handleLoadNagpurScenario();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const handleLoadNagpurScenario = async (mlModeOverride?: boolean) => {
     const vSoc = validateNumericField(initialSocStr, {
@@ -858,6 +861,18 @@ export function ResilienceLabPage() {
       setScenarioLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (labMode === "corridor" && !autoLoadedRef.current) {
+      autoLoadedRef.current = true;
+      const timer = window.setTimeout(() => {
+        void handleLoadNagpurScenario();
+      }, 0);
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [labMode]);
 
   const handleSimulateNagpurOutage = async (stationIdOverride?: string) => {
     if (!scenarioLoaded || !baselinePlan) {
@@ -1690,7 +1705,7 @@ export function ResilienceLabPage() {
   }, [scenarioLoaded, baselinePlan, scenarioOutage, parsedInitialSoc]);
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4 overflow-x-hidden">
       {/* Header + Segmented Mode Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -1704,11 +1719,11 @@ export function ResilienceLabPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-1">
+          <div className="flex flex-wrap items-center gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-1">
             <button
               type="button"
-              onClick={() => setLabMode("continuity")}
-              className={`rounded-[6px] px-3 py-1.5 text-[12px] font-semibold transition-colors ${
+              onClick={() => switchLabMode("continuity")}
+              className={`min-h-[36px] rounded-[6px] px-3 py-1.5 text-[12px] font-semibold transition-colors ${
                 labMode === "continuity"
                   ? "bg-[var(--brand-action)] text-white"
                   : "text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)]"
@@ -1718,8 +1733,8 @@ export function ResilienceLabPage() {
             </button>
             <button
               type="button"
-              onClick={() => setLabMode("corridor")}
-              className={`rounded-[6px] px-3 py-1.5 text-[12px] font-semibold transition-colors ${
+              onClick={() => switchLabMode("corridor")}
+              className={`min-h-[36px] rounded-[6px] px-3 py-1.5 text-[12px] font-semibold transition-colors ${
                 labMode === "corridor"
                   ? "bg-[var(--brand-action)] text-white"
                   : "text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)]"
@@ -1876,18 +1891,18 @@ export function ResilienceLabPage() {
             </button>
             <button
               type="button"
-              onClick={() => navigate("/analytics")}
+              onClick={() => navigate("/dispatch")}
               className="h-8 rounded-[6px] bg-[var(--brand-action)] px-2.5 text-[12px] font-semibold text-white"
             >
-              Inspect Analytics
+              Open Dispatch
             </button>
           </div>
         </div>
       )}
 
       {/* Main Split: Interactive Map (8 cols) + Scenario Config (4 cols) */}
-      <div className="grid gap-4 lg:grid-cols-12">
-        <div className="space-y-2.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3.5 lg:col-span-8">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-12">
+        <div className="min-w-0 space-y-2.5 overflow-hidden rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3.5 lg:col-span-8">
           <div className="flex flex-wrap items-center justify-between gap-2">
             {/* Three Required Map States: Original Plan | After Outage | Recovery Plan */}
             <div className="flex flex-wrap items-center gap-1.5">
@@ -1970,89 +1985,93 @@ export function ResilienceLabPage() {
           </div>
 
           {/* Interactive Timeline Scrubber, Speed Pills & Follow Vehicle */}
-          <div className="flex flex-wrap items-center gap-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 py-2 text-[11px]">
-            <button
-              type="button"
-              disabled={!canPlayReplay}
-              onClick={() => handleStepPlayback(-0.05)}
-              className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-subtle)] bg-white text-[var(--text-secondary)] hover:bg-slate-50 disabled:opacity-40"
-              title="Step back 5%"
-              aria-label="Step back 5 percent"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-            </button>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.002}
-              value={simProgress}
-              disabled={!canPlayReplay}
-              onChange={(e) => {
-                stopAnimation();
-                setSimProgress(Number(e.target.value));
-              }}
-              aria-label="Replay timeline scrubber"
-              className="h-2 min-w-[120px] flex-1 cursor-pointer accent-[#08776d] disabled:opacity-40"
-            />
-            <button
-              type="button"
-              disabled={!canPlayReplay}
-              onClick={() => handleStepPlayback(0.05)}
-              className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border-subtle)] bg-white text-[var(--text-secondary)] hover:bg-slate-50 disabled:opacity-40"
-              title="Step forward 5%"
-              aria-label="Step forward 5 percent"
-            >
-              <ChevronRight className="h-3.5 w-3.5" />
-            </button>
-            <span className="w-9 text-right font-semibold tabular-nums text-[var(--text-primary)]">
-              {Math.round(simProgress * 100)}%
-            </span>
-
-            <div className="flex items-center overflow-hidden rounded border border-[var(--border-subtle)] bg-white">
-              {([1, 2, 4, 8] as const).map((spd) => (
-                <button
-                  key={spd}
-                  type="button"
-                  onClick={() => setSimSpeed(spd)}
-                  className={`h-7 px-2 text-[11px] font-semibold transition-colors ${
-                    simSpeed === spd
-                      ? "bg-[var(--brand-action)] text-white"
-                      : "text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)]"
-                  }`}
-                >
-                  {spd}x
-                </button>
-              ))}
+          <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 py-2 text-[11px]">
+            <div className="flex min-w-0 flex-1 basis-full items-center gap-2 sm:basis-auto">
+              <button
+                type="button"
+                disabled={!canPlayReplay}
+                onClick={() => handleStepPlayback(-0.05)}
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded border border-[var(--border-subtle)] bg-white text-[var(--text-secondary)] hover:bg-slate-50 disabled:opacity-40 sm:h-7 sm:w-7"
+                title="Step back 5%"
+                aria-label="Step back 5 percent"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.002}
+                value={simProgress}
+                disabled={!canPlayReplay}
+                onChange={(e) => {
+                  stopAnimation();
+                  setSimProgress(Number(e.target.value));
+                }}
+                aria-label="Replay timeline scrubber"
+                className="h-2 min-w-0 flex-1 cursor-pointer accent-[#08776d] disabled:opacity-40"
+              />
+              <button
+                type="button"
+                disabled={!canPlayReplay}
+                onClick={() => handleStepPlayback(0.05)}
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded border border-[var(--border-subtle)] bg-white text-[var(--text-secondary)] hover:bg-slate-50 disabled:opacity-40 sm:h-7 sm:w-7"
+                title="Step forward 5%"
+                aria-label="Step forward 5 percent"
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+              <span className="w-9 shrink-0 text-right font-semibold tabular-nums text-[var(--text-primary)]">
+                {Math.round(simProgress * 100)}%
+              </span>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setLoopReplay((l) => !l)}
-              className={`inline-flex h-7 items-center gap-1 rounded border px-2 font-semibold transition-colors ${
-                loopReplay
-                  ? "border-[var(--brand-action)] bg-[var(--brand-selected)] text-[var(--brand-action)]"
-                  : "border-[var(--border-subtle)] bg-white text-[var(--text-secondary)] hover:bg-slate-50"
-              }`}
-              title="Loop replay continuously"
-            >
-              <Repeat className="h-3.5 w-3.5" />
-              Loop
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex items-center overflow-hidden rounded border border-[var(--border-subtle)] bg-white">
+                {([1, 2, 4, 8] as const).map((spd) => (
+                  <button
+                    key={spd}
+                    type="button"
+                    onClick={() => setSimSpeed(spd)}
+                    className={`h-8 px-2.5 text-[11px] font-semibold transition-colors sm:h-7 sm:px-2 ${
+                      simSpeed === spd
+                        ? "bg-[var(--brand-action)] text-white"
+                        : "text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)]"
+                    }`}
+                  >
+                    {spd}x
+                  </button>
+                ))}
+              </div>
 
-            <button
-              type="button"
-              onClick={() => setFollowVehicle((v) => !v)}
-              className={`inline-flex h-7 items-center gap-1 rounded border px-2 font-semibold transition-colors ${
-                followVehicle
-                  ? "border-[var(--brand-action)] bg-[var(--brand-selected)] text-[var(--brand-action)]"
-                  : "border-[var(--border-subtle)] bg-white text-[var(--text-secondary)] hover:bg-slate-50"
-              }`}
-              title="Auto-pan map to follow the moving vehicle (pauses on manual drag)"
-            >
-              <Crosshair className="h-3.5 w-3.5" />
-              Follow
-            </button>
+              <button
+                type="button"
+                onClick={() => setLoopReplay((l) => !l)}
+                className={`inline-flex h-8 items-center gap-1 rounded border px-2.5 font-semibold transition-colors sm:h-7 sm:px-2 ${
+                  loopReplay
+                    ? "border-[var(--brand-action)] bg-[var(--brand-selected)] text-[var(--brand-action)]"
+                    : "border-[var(--border-subtle)] bg-white text-[var(--text-secondary)] hover:bg-slate-50"
+                }`}
+                title="Loop replay continuously"
+              >
+                <Repeat className="h-3.5 w-3.5" />
+                Loop
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setFollowVehicle((v) => !v)}
+                className={`inline-flex h-8 items-center gap-1 rounded border px-2.5 font-semibold transition-colors sm:h-7 sm:px-2 ${
+                  followVehicle
+                    ? "border-[var(--brand-action)] bg-[var(--brand-selected)] text-[var(--brand-action)]"
+                    : "border-[var(--border-subtle)] bg-white text-[var(--text-secondary)] hover:bg-slate-50"
+                }`}
+                title="Auto-pan map to follow the moving vehicle (pauses on manual drag)"
+              >
+                <Crosshair className="h-3.5 w-3.5" />
+                Follow
+              </button>
+            </div>
           </div>
 
           {/* Live Telemetry Readout Strip */}
@@ -2343,7 +2362,7 @@ export function ResilienceLabPage() {
         </div>
 
         {/* Right Scenario Configurator */}
-        <div className="flex flex-col justify-between space-y-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 lg:col-span-4">
+        <div className="min-w-0 flex flex-col justify-between space-y-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 lg:col-span-4">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-[17px] font-semibold text-[var(--text-primary)]">
@@ -2363,8 +2382,19 @@ export function ResilienceLabPage() {
                   inputMode="decimal"
                   value={initialSocStr}
                   onChange={(e) => {
-                    setInitialSocStr(sanitizeDecimalText(e.target.value));
-                    setSocInputError(null);
+                    const next = sanitizeDecimalText(e.target.value);
+                    setInitialSocStr(next);
+                    const trimmed = next.trim();
+                    if (!trimmed || trimmed === "-" || trimmed === "." || trimmed === "-.") {
+                      setSocInputError(null);
+                    } else {
+                      const v = validateNumericField(next, {
+                        label: "Initial Battery SOC (%)",
+                        min: 5,
+                        max: 100,
+                      });
+                      setSocInputError(v.valid ? null : v.error);
+                    }
                   }}
                   className="h-7 w-16 rounded border border-[var(--border-subtle)] bg-white px-2 text-right font-semibold tabular-nums"
                   aria-label="Initial Battery SOC"
@@ -2515,8 +2545,8 @@ export function ResilienceLabPage() {
       </div>
 
       {/* Recovery Comparison & Confirmation */}
-      <div className="grid gap-4 lg:grid-cols-12">
-        <div className="space-y-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 lg:col-span-7">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-12">
+        <div className="min-w-0 space-y-3 overflow-hidden rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-[17px] font-semibold">Recovery Impact</h3>
@@ -2565,7 +2595,7 @@ export function ResilienceLabPage() {
         </div>
 
         {/* Recovery Summary & Confirm Button (Disabled until valid recovery exists) */}
-        <div className="flex flex-col justify-between space-y-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 lg:col-span-5">
+        <div className="min-w-0 flex flex-col justify-between space-y-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 lg:col-span-5">
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <h3 className="text-[17px] font-semibold">Recovery Decision</h3>
@@ -2625,17 +2655,25 @@ export function ResilienceLabPage() {
       {/* Confirmation Modal */}
       {showReviewConfirmModal && scenarioOutage?.recoveryMetrics && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
+          className="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-900/45 p-4"
           onClick={() => setShowReviewConfirmModal(false)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="resilience-confirm-modal-title"
             className="w-full max-w-[440px] rounded-[8px] border border-[var(--border-strong)] bg-[var(--surface-card)] p-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between">
               <div>
                 <div className="text-[10px] font-semibold text-[var(--brand-action)]">SIMULATION CONFIRMATION</div>
-                <h3 className="text-[19px] font-semibold text-[var(--text-primary)]">Confirm Recovery Plan</h3>
+                <h3
+                  id="resilience-confirm-modal-title"
+                  className="text-[19px] font-semibold text-[var(--text-primary)]"
+                >
+                  Confirm Recovery Plan
+                </h3>
               </div>
               <button
                 type="button"
@@ -2680,17 +2718,22 @@ export function ResilienceLabPage() {
       {/* Resilience Scoring Modal */}
       {showScoringModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
+          className="fixed inset-0 z-[1200] flex items-center justify-center bg-slate-900/45 p-4"
           onClick={() => setShowScoringModal(false)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="resilience-scoring-modal-title"
             className="w-full max-w-[480px] rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-2">
                 <Info className="h-4 w-4 text-[var(--brand-action)]" />
-                <h3 className="text-[17px] font-semibold">Route Resilience Score Factors</h3>
+                <h3 id="resilience-scoring-modal-title" className="text-[17px] font-semibold">
+                  Route Resilience Score Factors
+                </h3>
               </div>
               <button
                 type="button"

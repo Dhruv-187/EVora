@@ -21,6 +21,16 @@ import {
   type BackendContinuityState,
   type BackendIncidentRecord,
 } from "../api/continuity";
+import {
+  assignDriverVehicleApi,
+  createDriverApi,
+  endDriverShiftApi,
+  fetchDrivers,
+  resetDriversApi,
+  startDriverShiftApi,
+  updateDriverApi,
+  updateDriverDutyStatusApi,
+} from "../api/drivers";
 import { optimizeFleetDispatch, type FleetOptimizeResponse } from "../api/optimization";
 import { replanFleetOutage, simulateChargerOutage } from "../api/resilience";
 import {
@@ -60,10 +70,14 @@ import type {
   DemoOrder,
   DemoVehicle,
   DriverDeliveryStatus,
+  DriverDutyStatus,
+  DriverProfile,
+  DriversDutySummary,
   ModelInfoResponse,
   OutageSimulationOutcome,
   SharedRecoveryPlanSummary,
   UserRoleMode,
+  VehicleLockInfo,
 } from "../types/voltguard";
 
 export type ActiveModalType =
@@ -101,6 +115,7 @@ interface SyncPayload {
   failedStationIds?: string[];
   driverDeliveryStatus?: DriverDeliveryStatus;
   driverRouteAcknowledged?: boolean;
+  drivers?: DriverProfile[];
 }
 
 interface AppStateContextValue {
@@ -191,6 +206,171 @@ interface AppStateContextValue {
     stationaryConfirmed: boolean;
   }) => void;
   clearContinuityMessage: () => void;
+  drivers: DriverProfile[];
+  driversSummary: DriversDutySummary;
+  driversError: string | null;
+  protectedVehicles: Record<string, VehicleLockInfo>;
+  addDriver: (payload: {
+    driver_id?: string;
+    name: string;
+    phone: string;
+    license_number: string;
+    depot_name: string;
+    assigned_vehicle_id?: string | null;
+    duty_status: DriverDutyStatus;
+    notes?: string | null;
+  }) => Promise<DriverProfile>;
+  editDriver: (
+    driverId: string,
+    payload: Partial<{
+      name: string;
+      phone: string;
+      license_number: string;
+      depot_name: string;
+      assigned_vehicle_id: string | null;
+      duty_status: DriverDutyStatus;
+      notes: string | null;
+    }>
+  ) => Promise<DriverProfile>;
+  assignDriverVehicle: (driverId: string, vehicleId: string | null) => Promise<void>;
+  setDriverDutyStatus: (driverId: string, status: DriverDutyStatus) => Promise<void>;
+  startDriverShift: (driverId: string) => Promise<void>;
+  endDriverShift: (driverId: string) => Promise<void>;
+}
+
+const INITIAL_DRIVERS: DriverProfile[] = [
+  {
+    driver_id: "DRV-101",
+    name: "Sanket Patil",
+    initials: "SP",
+    phone: "+91 98230 11201",
+    license_number: "MH31-2021-004821",
+    depot_name: "Nagpur Central Depot",
+    assigned_vehicle_id: "EV-07",
+    duty_status: "On Route",
+    shift_started_at_ist: "08:00",
+    shift_ended_at_ist: null,
+    notes: "Priority Order #1024 · MIHAN cold chain corridor",
+    updated_at_utc: "2026-12-20T02:30:00.000Z",
+  },
+  {
+    driver_id: "DRV-102",
+    name: "Rohan Deshmukh",
+    initials: "RD",
+    phone: "+91 98230 11202",
+    license_number: "MH31-2020-003914",
+    depot_name: "Nagpur Central Depot",
+    assigned_vehicle_id: "EV-01",
+    duty_status: "On Route",
+    shift_started_at_ist: "08:15",
+    shift_ended_at_ist: null,
+    notes: "Sadar Ring Rd route",
+    updated_at_utc: "2026-12-20T02:45:00.000Z",
+  },
+  {
+    driver_id: "DRV-103",
+    name: "Priya Wankhede",
+    initials: "PW",
+    phone: "+91 98230 11203",
+    license_number: "MH31-2022-007105",
+    depot_name: "Nagpur Central Depot",
+    assigned_vehicle_id: "EV-04",
+    duty_status: "Working",
+    shift_started_at_ist: "09:00",
+    shift_ended_at_ist: null,
+    notes: "Scheduled bay turnaround at Manish Nagar",
+    updated_at_utc: "2026-12-20T03:30:00.000Z",
+  },
+  {
+    driver_id: "DRV-104",
+    name: "Vikram Deshmukh",
+    initials: "VD",
+    phone: "+91 98230 11204",
+    license_number: "MH31-2019-002198",
+    depot_name: "Nagpur Central Depot",
+    assigned_vehicle_id: "EV-12",
+    duty_status: "Working",
+    shift_started_at_ist: "09:10",
+    shift_ended_at_ist: null,
+    notes: "EVora Continuity authorized relay unit",
+    updated_at_utc: "2026-12-20T03:40:00.000Z",
+  },
+  {
+    driver_id: "DRV-105",
+    name: "Neha Kulkarni",
+    initials: "NK",
+    phone: "+91 98230 11205",
+    license_number: "MH31-2023-008332",
+    depot_name: "MIHAN Logistics Park",
+    assigned_vehicle_id: "EV-16",
+    duty_status: "On Break",
+    shift_started_at_ist: "07:45",
+    shift_ended_at_ist: null,
+    notes: "Scheduled 20-min depot rest interval",
+    updated_at_utc: "2026-12-20T02:15:00.000Z",
+  },
+  {
+    driver_id: "DRV-106",
+    name: "Amit Joshi",
+    initials: "AJ",
+    phone: "+91 98230 11206",
+    license_number: "MH31-2021-006540",
+    depot_name: "Nagpur Central Depot",
+    assigned_vehicle_id: null,
+    duty_status: "Duty Off",
+    shift_started_at_ist: null,
+    shift_ended_at_ist: "22:00",
+    notes: "Evening shift standby reserve",
+    updated_at_utc: "2026-12-19T16:30:00.000Z",
+  },
+];
+
+function computeDriversSummaryLocal(list: DriverProfile[]): DriversDutySummary {
+  let working = 0;
+  let onRoute = 0;
+  let onBreak = 0;
+  let dutyOff = 0;
+  let assigned = 0;
+  let unassigned = 0;
+  for (const d of list) {
+    if (d.duty_status === "Working") working += 1;
+    else if (d.duty_status === "On Route") onRoute += 1;
+    else if (d.duty_status === "On Break") onBreak += 1;
+    else dutyOff += 1;
+    if (d.assigned_vehicle_id) assigned += 1;
+    else unassigned += 1;
+  }
+  return {
+    total_drivers: list.length,
+    working_count: working,
+    on_route_count: onRoute,
+    on_break_count: onBreak,
+    duty_off_count: dutyOff,
+    active_on_duty_count: working + onRoute + onBreak,
+    assigned_count: assigned,
+    unassigned_count: unassigned,
+  };
+}
+
+function reconcileVehiclesWithDriversList(
+  driverList: DriverProfile[],
+  curVehicles: DemoVehicle[]
+): DemoVehicle[] {
+  const byVeh = new Map<string, DriverProfile>();
+  for (const d of driverList) {
+    if (d.assigned_vehicle_id) byVeh.set(d.assigned_vehicle_id, d);
+  }
+  return curVehicles.map((v) => {
+    const matched = byVeh.get(v.vehicle_id);
+    if (!matched) {
+      return v;
+    }
+    return {
+      ...v,
+      driver: matched.name,
+      driver_initials: matched.initials,
+    };
+  });
 }
 
 const AppStateContext = createContext<AppStateContextValue | null>(null);
@@ -429,6 +609,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [driverDeliveryStatus, setDriverDeliveryStatus] =
     useState<DriverDeliveryStatus>("Assigned");
   const [driverRouteAcknowledged, setDriverRouteAcknowledged] = useState<boolean>(false);
+  const [drivers, setDrivers] = useState<DriverProfile[]>(INITIAL_DRIVERS);
+  const [driversError, setDriversError] = useState<string | null>(null);
+  const [backendProtectedVehicles, setBackendProtectedVehicles] = useState<
+    Record<string, VehicleLockInfo>
+  >({});
+  const driversSummary = useMemo(() => computeDriversSummaryLocal(drivers), [drivers]);
 
   const [incidentState, dispatchIncident] = useReducer(incidentReducer, INITIAL_INCIDENT_STATE);
   const [incidentApiError, setIncidentApiError] = useState<string | null>(null);
@@ -437,7 +623,52 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     INITIAL_CONTINUITY_STATE
   );
   const activeDriverIdRef = useRef<ContinuityDriverId>(continuityState.activeDriverId);
-  activeDriverIdRef.current = continuityState.activeDriverId;
+  useEffect(() => {
+    activeDriverIdRef.current = continuityState.activeDriverId;
+  }, [continuityState.activeDriverId]);
+
+  const protectedVehicles = useMemo<Record<string, VehicleLockInfo>>(() => {
+    const map: Record<string, VehicleLockInfo> = { ...backendProtectedVehicles };
+    const cs = continuityState.custodyState;
+    const plan = continuityState.approvedPlan;
+    if (cs === "approved" || cs === "released") {
+      map["EV-07"] = {
+        vehicle_id: "EV-07",
+        reason: "pending_custody",
+        order_id: "#1024",
+        detail:
+          "Cannot reassign EV-07 while an EVora Continuity recovery plan or pending parcel custody transfer is active.",
+      };
+      if (plan === "relay") {
+        map["EV-12"] = {
+          vehicle_id: "EV-12",
+          reason: "pending_custody",
+          order_id: "#1024",
+          detail:
+            "Cannot reassign EV-12 while EVora Continuity parcel relay custody acceptance is pending.",
+        };
+      }
+    } else if (cs !== "transferred") {
+      map["EV-07"] = {
+        vehicle_id: "EV-07",
+        reason: "active_delivery",
+        order_id: "#1024",
+        detail:
+          "Cannot reassign EV-07 while Priority Order #1024 is active. Complete delivery or EVora Continuity custody transfer first.",
+      };
+    }
+    if (cs === "transferred") {
+      delete map["EV-07"];
+      map["EV-12"] = {
+        vehicle_id: "EV-12",
+        reason: "active_delivery",
+        order_id: "#1024",
+        detail:
+          "Cannot reassign EV-12 while transferred Priority Order #1024 is active.",
+      };
+    }
+    return map;
+  }, [backendProtectedVehicles, continuityState.custodyState, continuityState.approvedPlan]);
 
   const continuityEvaluation = useMemo(
     () => evaluateContinuity(continuityState.scenario, continuityState.assumptions),
@@ -671,6 +902,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       setDriverDeliveryStatus("Assigned");
       setDriverRouteAcknowledged(false);
       setFailedStationIds(["CS-12"]);
+      setDrivers(INITIAL_DRIVERS);
       return;
     }
     if (msg.revision <= syncRevisionRef.current) return;
@@ -680,7 +912,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     if (msg.continuityState) {
       dispatchContinuity({ type: "HYDRATE_CONTINUITY", state: msg.continuityState });
     }
-    if (msg.vehicles) setVehicles(msg.vehicles);
+    if (msg.drivers) {
+      setDrivers(msg.drivers);
+      setVehicles((prev) => reconcileVehiclesWithDriversList(msg.drivers!, prev));
+    } else if (msg.vehicles) {
+      setVehicles(msg.vehicles);
+    }
     if (msg.orders) setOrders(msg.orders);
     if (msg.chargers) {
       const seen = new Set(msg.chargers.map((c) => c.id));
@@ -895,10 +1132,24 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       }
 
       try {
-        const remoteContinuity = await fetchContinuityState();
-        applyBackendContinuitySnapshot(remoteContinuity);
+        const [remoteContinuity, remoteDrivers] = await Promise.allSettled([
+          fetchContinuityState(),
+          fetchDrivers(),
+        ]);
+        if (remoteContinuity.status === "fulfilled") {
+          applyBackendContinuitySnapshot(remoteContinuity.value);
+        }
+        if (remoteDrivers.status === "fulfilled" && remoteDrivers.value?.drivers?.length) {
+          setDrivers(remoteDrivers.value.drivers);
+          if (remoteDrivers.value.protected_vehicles) {
+            setBackendProtectedVehicles(remoteDrivers.value.protected_vehicles);
+          }
+          setVehicles((prev) =>
+            reconcileVehiclesWithDriversList(remoteDrivers.value.drivers, prev)
+          );
+        }
       } catch {
-        // Keep local scenario if Continuity API is offline
+        // Keep local scenario if Continuity or Drivers API is offline
       }
     }
   }, [applyBackendContinuitySnapshot, applyOptimizerSnapshot, checkServiceHealth]);
@@ -919,16 +1170,24 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (opsOnline !== true) return;
     const id = window.setInterval(() => {
-      if (mutatingCountRef.current > 0) return;
-      void fetchContinuityState()
-        .then((remote) => {
-          if (mutatingCountRef.current === 0) {
-            applyBackendContinuitySnapshot(remote);
+      if (mutatingCountRef.current > 0 || document.visibilityState === "hidden") return;
+      void Promise.allSettled([fetchContinuityState(), fetchDrivers()]).then(
+        ([contRes, drvRes]) => {
+          if (mutatingCountRef.current > 0) return;
+          if (contRes.status === "fulfilled") {
+            applyBackendContinuitySnapshot(contRes.value);
           }
-        })
-        .catch(() => {
-          // Non-fatal background sync miss
-        });
+          if (drvRes.status === "fulfilled" && drvRes.value?.drivers?.length) {
+            setDrivers(drvRes.value.drivers);
+            if (drvRes.value.protected_vehicles) {
+              setBackendProtectedVehicles(drvRes.value.protected_vehicles);
+            }
+            setVehicles((prev) =>
+              reconcileVehiclesWithDriversList(drvRes.value.drivers, prev)
+            );
+          }
+        }
+      );
     }, 4000);
     return () => window.clearInterval(id);
   }, [opsOnline, applyBackendContinuitySnapshot]);
@@ -1584,7 +1843,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           timeIst: `${ts} IST`,
           severity: "info",
           read: false,
-          actionRoute: "/resilience",
+          actionRoute: "/resilience?view=continuity",
         },
         ...notifications,
       ];
@@ -1738,7 +1997,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             timeIst: `${ts} IST`,
             severity: "success",
             read: false,
-            actionRoute: "/resilience",
+            actionRoute: "/resilience?view=continuity",
           },
           ...notifications,
         ];
@@ -1758,7 +2017,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             timeIst: `${ts} IST`,
             severity: "info",
             read: false,
-            actionRoute: "/resilience",
+            actionRoute: "/resilience?view=continuity",
           },
           ...notifications,
         ];
@@ -1803,6 +2062,158 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const clearContinuityMessage = useCallback(() => {
     dispatchContinuity({ type: "CLEAR_MESSAGE" });
   }, []);
+
+  const commitDriverList = useCallback(
+    (nextDrivers: DriverProfile[], nextLocks?: Record<string, VehicleLockInfo>) => {
+      setDrivers(nextDrivers);
+      if (nextLocks) {
+        setBackendProtectedVehicles(nextLocks);
+      }
+      const nextVehicles = reconcileVehiclesWithDriversList(nextDrivers, vehicles);
+      setVehicles(nextVehicles);
+      const nextRev = syncRevisionRef.current + 1;
+      broadcastSnapshot({
+        kind: "STATE",
+        revision: nextRev,
+        drivers: nextDrivers,
+        vehicles: nextVehicles,
+      });
+    },
+    [vehicles, broadcastSnapshot]
+  );
+
+  const addDriver = useCallback(
+    async (payload: {
+      driver_id?: string;
+      name: string;
+      phone: string;
+      license_number: string;
+      depot_name: string;
+      assigned_vehicle_id?: string | null;
+      duty_status: DriverDutyStatus;
+      notes?: string | null;
+    }): Promise<DriverProfile> => {
+      setDriversError(null);
+      mutatingCountRef.current += 1;
+      try {
+        const res = await createDriverApi(payload);
+        commitDriverList(res.drivers, res.protected_vehicles);
+        setLastUpdatedIst(nowIstHhMmSs());
+        return res.driver;
+      } catch (err: any) {
+        const msg = err?.response?.data?.detail || err?.message || "Failed to register driver.";
+        setDriversError(msg);
+        throw new Error(msg);
+      } finally {
+        mutatingCountRef.current = Math.max(0, mutatingCountRef.current - 1);
+      }
+    },
+    [commitDriverList]
+  );
+
+  const editDriver = useCallback(
+    async (
+      driverId: string,
+      payload: Partial<{
+        name: string;
+        phone: string;
+        license_number: string;
+        depot_name: string;
+        assigned_vehicle_id: string | null;
+        duty_status: DriverDutyStatus;
+        notes: string | null;
+      }>
+    ): Promise<DriverProfile> => {
+      setDriversError(null);
+      mutatingCountRef.current += 1;
+      try {
+        const res = await updateDriverApi(driverId, payload);
+        commitDriverList(res.drivers, res.protected_vehicles);
+        setLastUpdatedIst(nowIstHhMmSs());
+        return res.driver;
+      } catch (err: any) {
+        const msg = err?.response?.data?.detail || err?.message || "Failed to update driver.";
+        setDriversError(msg);
+        throw new Error(msg);
+      } finally {
+        mutatingCountRef.current = Math.max(0, mutatingCountRef.current - 1);
+      }
+    },
+    [commitDriverList]
+  );
+
+  const assignDriverVehicle = useCallback(
+    async (driverId: string, vehicleId: string | null) => {
+      setDriversError(null);
+      mutatingCountRef.current += 1;
+      try {
+        const res = await assignDriverVehicleApi(driverId, vehicleId);
+        commitDriverList(res.drivers, res.protected_vehicles);
+        setLastUpdatedIst(nowIstHhMmSs());
+      } catch (err: any) {
+        const msg = err?.response?.data?.detail || err?.message || "Failed to assign vehicle.";
+        setDriversError(msg);
+        throw new Error(msg);
+      } finally {
+        mutatingCountRef.current = Math.max(0, mutatingCountRef.current - 1);
+      }
+    },
+    [commitDriverList]
+  );
+
+  const setDriverDutyStatus = useCallback(
+    async (driverId: string, status: DriverDutyStatus) => {
+      setDriversError(null);
+      mutatingCountRef.current += 1;
+      try {
+        const res = await updateDriverDutyStatusApi(driverId, status);
+        commitDriverList(res.drivers);
+        setLastUpdatedIst(nowIstHhMmSs());
+      } catch (err: any) {
+        const msg = err?.response?.data?.detail || err?.message || "Failed to update duty status.";
+        setDriversError(msg);
+      } finally {
+        mutatingCountRef.current = Math.max(0, mutatingCountRef.current - 1);
+      }
+    },
+    [commitDriverList]
+  );
+
+  const startDriverShift = useCallback(
+    async (driverId: string) => {
+      setDriversError(null);
+      mutatingCountRef.current += 1;
+      try {
+        const res = await startDriverShiftApi(driverId);
+        commitDriverList(res.drivers);
+        setLastUpdatedIst(nowIstHhMmSs());
+      } catch (err: any) {
+        const msg = err?.response?.data?.detail || err?.message || "Failed to start shift.";
+        setDriversError(msg);
+      } finally {
+        mutatingCountRef.current = Math.max(0, mutatingCountRef.current - 1);
+      }
+    },
+    [commitDriverList]
+  );
+
+  const endDriverShift = useCallback(
+    async (driverId: string) => {
+      setDriversError(null);
+      mutatingCountRef.current += 1;
+      try {
+        const res = await endDriverShiftApi(driverId);
+        commitDriverList(res.drivers);
+        setLastUpdatedIst(nowIstHhMmSs());
+      } catch (err: any) {
+        const msg = err?.response?.data?.detail || err?.message || "Failed to end shift.";
+        setDriversError(msg);
+      } finally {
+        mutatingCountRef.current = Math.max(0, mutatingCountRef.current - 1);
+      }
+    },
+    [commitDriverList]
+  );
 
   const confirmRecoveryPlanLocal = useCallback(
     (customSummary?: SharedRecoveryPlanSummary) => {
@@ -1946,13 +2357,19 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setFailedStationIds(["CS-12"]);
     setFleetOptResult(baselineOptResult);
     setLastUpdatedIst("14:02:11");
+    setDrivers(INITIAL_DRIVERS);
+    setDriversError(null);
     dispatchIncident({ type: "RESET_INCIDENTS" });
     dispatchContinuity({ type: "RESET_CONTINUITY" });
     broadcastSnapshot({ kind: "RESET", revision: 0 });
     serverRevRef.current = 0;
     serverIncSigRef.current = "";
     enqueueContinuitySync(async () => {
-      await Promise.allSettled([resetContinuityApi(), resetChargerIncidentsApi()]);
+      await Promise.allSettled([
+        resetContinuityApi(),
+        resetChargerIncidentsApi(),
+        resetDriversApi(),
+      ]);
       serverRevRef.current = 0;
       serverIncSigRef.current = "";
     });
@@ -2034,6 +2451,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         approveContinuityPlan,
         recordCustodyScan,
         clearContinuityMessage,
+        drivers,
+        driversSummary,
+        driversError,
+        protectedVehicles,
+        addDriver,
+        editDriver,
+        assignDriverVehicle,
+        setDriverDutyStatus,
+        startDriverShift,
+        endDriverShift,
       }}
     >
       {children}

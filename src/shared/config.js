@@ -56,8 +56,8 @@ export const settings = {
   batteryServiceUrl: (process.env.BATTERY_SERVICE_URL || "http://127.0.0.1:8003").trim().replace(/\/$/, ""),
   batteryServiceTimeoutMs: toNum(process.env.BATTERY_SERVICE_TIMEOUT_SEC, 4) * 1000,
 
-  // EVora Advanced Hybrid ML Service (opti-battery-intelligence)
-  mlServiceUrl: (process.env.ML_SERVICE_URL || "http://127.0.0.1:8000").trim().replace(/\/+$/, ""),
+  // EVora Unified ML & Battery Intelligence Service (Port 8003)
+  mlServiceUrl: (process.env.ML_SERVICE_URL || "http://127.0.0.1:8003").trim().replace(/\/+$/, ""),
   mlEnabled: toBool(process.env.ML_ENABLED, true),
   mlAdvancedMode: toBool(process.env.ML_ADVANCED_MODE, true),
   mlTimeoutMs: toNum(process.env.ML_TIMEOUT_SEC, 5) * 1000,

@@ -1,5 +1,5 @@
 // Pluggable energy consumption estimator integrating:
-// 1) EVora Advanced Hybrid / Conformal ML (:8000 opti-battery-intelligence)
+// 1) EVora Unified Advanced Hybrid / Conformal ML (:8003)
 // 2) Legacy Battery Intelligence / Roewe E50 service (:8003 feature/battery-intelligence)
 // 3) Safe deterministic mathematical fallback when ML services are disabled/unreachable
 
@@ -99,7 +99,7 @@ export function getEnergyEstimator({ mlServiceUrl = null, mlEnabled = null, mlAd
           : Math.max((distanceKm / 35) * 60, 0.5);
       const avgSpeedKmh = Math.max(3.0, Math.min(130.0, distanceKm / (safeDur / 60)));
 
-      // 1) Primary: EVora Advanced Hybrid / Conformal ML Service (:8000)
+      // 1) Primary: EVora Unified Advanced Hybrid / Conformal ML Service (:8003)
       if (enabled && baseUrl) {
         if (advanced) {
           const conformalPayload = {
